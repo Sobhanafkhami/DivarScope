@@ -10,10 +10,10 @@ from frontend.theme.tokens import (
     COLOR_INFO,
     COLOR_SUCCESS,
     COLOR_WARNING,
-    FONT_MONO,
     RADIUS_PILL,
     RADIUS_SM,
     TEXT_MUTED,
+    humanize_flag,
 )
 
 STATUS_COLORS: dict[str, str] = {
@@ -30,20 +30,29 @@ STATUS_COLORS: dict[str, str] = {
     "unavailable": COLOR_WARNING,
     "stopped_restricted": COLOR_ERROR,
     "restricted": COLOR_ERROR,
+    "rate_limited": COLOR_ERROR,
     "failed": COLOR_ERROR,
     "error": COLOR_ERROR,
     "rejected": COLOR_ERROR,
+    "logged_out": TEXT_MUTED,
     "idle": TEXT_MUTED,
     "unknown": TEXT_MUTED,
     "pending": COLOR_INFO,
 }
 
+_STATUS_LABELS: dict[str, str] = {
+    "idle": "READY",
+    "logged_out": "NOT SIGNED IN",
+    "partial_success": "PARTIAL",
+    "stopped_restricted": "RATE LIMITED",
+}
 
-def build_status_badge(status: str) -> ft.Container:
+
+def build_status_badge(status: str, label_override: str | None = None) -> ft.Container:
     """Create a high-contrast tinted status pill with leading dot indicator."""
     key = (status or "idle").lower()
     color = STATUS_COLORS.get(key, TEXT_MUTED)
-    label = key.replace("_", " ").upper()
+    label = label_override or _STATUS_LABELS.get(key, key.replace("_", " ").upper())
 
     return ft.Container(
         content=ft.Row(
@@ -68,7 +77,7 @@ def build_status_badge(status: str) -> ft.Container:
 
 
 def build_flag_pill(flag: str) -> ft.Container:
-    """Create a semantic tinted pill for a data quality flag."""
+    """Create a human-readable semantic pill for a data completeness flag."""
     key = (flag or "").strip().lower()
     if "invalid" in key or "empty" in key or "missing_external" in key or "missing_canonical" in key:
         color = COLOR_ERROR
@@ -82,11 +91,11 @@ def build_flag_pill(flag: str) -> ft.Container:
         border=ft.Border.all(1, ft.Colors.with_opacity(0.30, color)),
         border_radius=ft.BorderRadius.all(RADIUS_SM),
         padding=ft.Padding.symmetric(horizontal=8, vertical=3),
+        tooltip=flag,
         content=ft.Text(
-            flag,
+            humanize_flag(flag),
             size=11,
             color=color,
-            font_family=FONT_MONO,
             weight=ft.FontWeight.W_500,
         ),
     )

@@ -25,7 +25,7 @@ from frontend.theme.tokens import (
 
 def _empty_chart(
     title: str,
-    note: str = "Start a keyword collection job to populate charts.",
+    note: str = "Run a keyword search to start seeing trends here.",
     subtitle: str | None = None,
     col: dict | int | None = None,
 ) -> ft.Container:
@@ -35,7 +35,7 @@ def _empty_chart(
         col=col,
         expand=True if col is None else None,
         content=build_empty_state(
-            title="No data yet",
+            title="No chart data yet",
             description=note,
             icon=ft.Icons.BAR_CHART_ROUNDED,
             height=210,

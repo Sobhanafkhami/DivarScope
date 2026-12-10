@@ -186,6 +186,36 @@ def format_bytes(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.2f} MB"
 
 
+_WORKER_LABELS: dict[str, str] = {
+    "idle": "Ready",
+    "running": "Collecting",
+    "paused": "Paused",
+    "stopping": "Stopping",
+}
+
+_FLAG_LABELS: dict[str, str] = {
+    "missing_price": "Missing Price",
+    "ambiguous_currency": "Unclear Currency",
+    "missing_location": "Missing Location",
+    "missing_category": "Missing Category",
+    "missing_attributes": "No Extra Specs",
+    "missing_title": "Missing Title",
+    "invalid_price": "Invalid Price",
+    "missing_external_id": "Missing Ad ID",
+    "missing_canonical_url": "Missing Ad Link",
+}
+
+
+def humanize_worker_state(state: str | None) -> str:
+    key = (state or "idle").strip().lower()
+    return _WORKER_LABELS.get(key, key.replace("_", " ").title())
+
+
+def humanize_flag(flag: str | None) -> str:
+    key = (flag or "").strip().lower()
+    return _FLAG_LABELS.get(key, key.replace("_", " ").title() or "Unknown")
+
+
 def show_toast(
     page: ft.Page | None,
     message: str,

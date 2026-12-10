@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+from dataclasses import dataclass
 from typing import Any, Callable
 
 import flet as ft
@@ -14,6 +15,7 @@ from frontend.theme.tokens import (
     BG_ELEVATED,
     BG_HOVER,
     BG_INPUT,
+    BG_SIDEBAR,
     BG_SURFACE,
     BORDER_DEFAULT,
     BORDER_STRONG,
@@ -547,7 +549,12 @@ def build_tag_chip(
     )
 
 
-def build_data_table(columns: list[ft.DataColumn], column_spacing: int = 18) -> ft.DataTable:
+def build_data_table(
+    columns: list[ft.DataColumn],
+    column_spacing: int = 18,
+    row_min_height: int = 52,
+    row_max_height: int = 74,
+) -> ft.DataTable:
     return ft.DataTable(
         columns=columns,
         rows=[],
@@ -555,8 +562,8 @@ def build_data_table(columns: list[ft.DataColumn], column_spacing: int = 18) -> 
         horizontal_margin=14,
         heading_row_color=BG_ELEVATED,
         heading_row_height=42,
-        data_row_min_height=46,
-        data_row_max_height=58,
+        data_row_min_height=row_min_height,
+        data_row_max_height=row_max_height,
         divider_thickness=0.8,
         horizontal_lines=ft.BorderSide(1, BORDER_SUBTLE),
         heading_text_style=ft.TextStyle(size=11, weight=ft.FontWeight.W_600, color=TEXT_SECONDARY),
@@ -565,6 +572,332 @@ def build_data_table(columns: list[ft.DataColumn], column_spacing: int = 18) -> 
         border=ft.Border.all(1, BORDER_SUBTLE),
         border_radius=ft.BorderRadius.all(RADIUS_MD),
     )
+
+
+def build_selectable_chip(
+    label: str,
+    selected: bool = False,
+    on_click: Callable | None = None,
+    *,
+    icon: ft.IconData | None = None,
+    accent: str = ACCENT_PRIMARY,
+    tooltip: str | None = None,
+) -> ft.Container:
+    """Create a clickable pill chip with clear selected/unselected visual state."""
+    controls: list[ft.Control] = []
+    if icon is not None:
+        controls.append(
+            ft.Icon(icon, size=14, color=TEXT_PRIMARY if selected else TEXT_SECONDARY)
+        )
+    elif selected:
+        controls.append(ft.Icon(ft.Icons.CHECK_ROUNDED, size=14, color=ACCENT_PRIMARY_LIGHT))
+    controls.append(
+        ft.Text(
+            label,
+            size=12,
+            weight=ft.FontWeight.W_600 if selected else ft.FontWeight.W_500,
+            color=TEXT_PRIMARY if selected else TEXT_SECONDARY,
+        )
+    )
+    return ft.Container(
+        bgcolor=ft.Colors.with_opacity(0.18, accent) if selected else BG_INPUT,
+        border=ft.Border.all(
+            1.5 if selected else 1,
+            accent if selected else BORDER_DEFAULT,
+        ),
+        border_radius=ft.BorderRadius.all(RADIUS_PILL),
+        padding=ft.Padding.symmetric(horizontal=12, vertical=7),
+        tooltip=tooltip,
+        ink=True,
+        on_click=on_click,
+        content=ft.Row(
+            spacing=6,
+            tight=True,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=controls,
+        ),
+    )
+
+
+def build_filter_chip(label: str, on_remove: Callable | None = None) -> ft.Container:
+    """Create a compact removable active-filter pill."""
+    return ft.Container(
+        bgcolor=ft.Colors.with_opacity(0.14, ACCENT_PRIMARY),
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.35, ACCENT_PRIMARY)),
+        border_radius=ft.BorderRadius.all(RADIUS_PILL),
+        padding=ft.Padding.only(left=10, right=6, top=4, bottom=4),
+        ink=True,
+        on_click=on_remove,
+        tooltip="Click to remove filter",
+        content=ft.Row(
+            spacing=5,
+            tight=True,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Text(label, size=11.5, color=TEXT_PRIMARY, weight=ft.FontWeight.W_500),
+                ft.Icon(ft.Icons.CLOSE_ROUNDED, size=14, color=TEXT_SECONDARY),
+            ],
+        ),
+    )
+
+
+def build_breadcrumb_bar(
+    back_label: str,
+    trail: str,
+    on_back: Callable | None = None,
+    actions: list[ft.Control] | None = None,
+) -> ft.Container:
+    """Top breadcrumb bar for in-context drill-down views."""
+    left = ft.Row(
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        expand=True,
+        controls=[
+            secondary_button(back_label, icon=ft.Icons.ARROW_BACK_ROUNDED, on_click=on_back),
+            ft.Text("/", size=13, color=TEXT_MUTED),
+            ft.Text(
+                trail,
+                size=13,
+                weight=ft.FontWeight.W_600,
+                color=TEXT_PRIMARY,
+                overflow=ft.TextOverflow.ELLIPSIS,
+                max_lines=1,
+                expand=True,
+            ),
+        ],
+    )
+    right = ft.Row(
+        spacing=8,
+        tight=True,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=actions or [],
+    )
+    return ft.Container(
+        bgcolor=BG_SURFACE,
+        border=ft.Border.all(1, BORDER_SUBTLE),
+        border_radius=ft.BorderRadius.all(RADIUS_LG),
+        padding=ft.Padding.symmetric(horizontal=14, vertical=10),
+        content=ft.Row(
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=12,
+            controls=[left, *([right] if actions else [])],
+        ),
+    )
+
+
+class CollapsibleSection:
+    """Progressive-disclosure collapsible card section."""
+
+    def __init__(
+        self,
+        title: str,
+        content: ft.Control,
+        *,
+        subtitle: str | None = None,
+        initially_expanded: bool = False,
+        badge_text: str | None = None,
+    ) -> None:
+        self.expanded = initially_expanded
+        self._body = ft.Container(
+            visible=initially_expanded,
+            padding=ft.Padding.only(top=12),
+            content=content,
+        )
+        self._toggle_icon = ft.Icon(
+            ft.Icons.EXPAND_LESS_ROUNDED if initially_expanded else ft.Icons.EXPAND_MORE_ROUNDED,
+            size=20,
+            color=TEXT_SECONDARY,
+        )
+        self._toggle_label = ft.Text(
+            "Hide" if initially_expanded else "Show",
+            size=12,
+            weight=ft.FontWeight.W_500,
+            color=TEXT_SECONDARY,
+        )
+        header_left: list[ft.Control] = [
+            ft.Row(
+                spacing=8,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    section_title(title),
+                    *([build_tag_chip(badge_text, ACCENT_PRIMARY_LIGHT)] if badge_text else []),
+                ],
+            )
+        ]
+        if subtitle:
+            header_left.append(ft.Text(subtitle, size=12, color=TEXT_SECONDARY))
+
+        header = ft.Container(
+            ink=True,
+            border_radius=ft.BorderRadius.all(RADIUS_MD),
+            padding=ft.Padding.symmetric(horizontal=4, vertical=2),
+            on_click=self.toggle,
+            content=ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Column(spacing=2, expand=True, controls=header_left),
+                    ft.Row(
+                        spacing=4,
+                        tight=True,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[self._toggle_label, self._toggle_icon],
+                    ),
+                ],
+            ),
+        )
+        self.root = card_container(
+            ft.Column(spacing=0, controls=[header, self._body]),
+            padding=16,
+        )
+
+    def set_expanded(self, expanded: bool) -> None:
+        self.expanded = bool(expanded)
+        self._body.visible = self.expanded
+        self._toggle_icon.name = (
+            ft.Icons.EXPAND_LESS_ROUNDED if self.expanded else ft.Icons.EXPAND_MORE_ROUNDED
+        )
+        self._toggle_label.value = "Hide" if self.expanded else "Show"
+        if self.root.page is not None:
+            self.root.page.update()
+
+    def toggle(self, _e: ft.ControlEvent | None = None) -> None:
+        self.set_expanded(not self.expanded)
+
+
+@dataclass
+class SegmentedTabSpec:
+    label: str
+    icon: ft.IconData | None = None
+    dot_color: str | None = None
+    badge_text: str | None = None
+
+
+class SegmentedTabView:
+    """Headless-safe segmented tab bar + single active content host."""
+
+    def __init__(
+        self,
+        tabs: list[SegmentedTabSpec],
+        panels: list[ft.Control],
+        *,
+        initial_index: int = 0,
+        on_change: Callable[[int], None] | None = None,
+        trailing: ft.Control | None = None,
+    ) -> None:
+        self.tabs = list(tabs)
+        self.panels = list(panels)
+        self.selected_index = initial_index if 0 <= initial_index < len(panels) else 0
+        self.on_change = on_change
+        self._trailing = trailing
+
+        self._bar_row = ft.Row(spacing=4, tight=True, wrap=True)
+        self.content_host = ft.Container(expand=True, content=self.panels[self.selected_index])
+        self._bar_shell = ft.Container(
+            bgcolor=BG_SIDEBAR,
+            border=ft.Border.all(1, BORDER_SUBTLE),
+            border_radius=ft.BorderRadius.all(RADIUS_LG),
+            padding=ft.Padding.all(4),
+            content=self._bar_row,
+        )
+        top_row_controls: list[ft.Control] = [self._bar_shell]
+        if self._trailing is not None:
+            top_row_controls.append(self._trailing)
+        self.header_bar = ft.Row(
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            wrap=True,
+            spacing=12,
+            controls=top_row_controls,
+        )
+        self.root = ft.Column(
+            expand=True,
+            spacing=16,
+            controls=[self.header_bar, self.content_host],
+        )
+        self._rebuild_tabs()
+
+    def _rebuild_tabs(self) -> None:
+        pills: list[ft.Control] = []
+        for idx, spec in enumerate(self.tabs):
+            active = idx == self.selected_index
+            row_items: list[ft.Control] = []
+            if spec.icon is not None:
+                row_items.append(
+                    ft.Icon(
+                        spec.icon,
+                        size=15,
+                        color=ACCENT_PRIMARY_LIGHT if active else TEXT_SECONDARY,
+                    )
+                )
+            row_items.append(
+                ft.Text(
+                    spec.label,
+                    size=12.5,
+                    weight=ft.FontWeight.W_600 if active else ft.FontWeight.W_500,
+                    color=TEXT_PRIMARY if active else TEXT_SECONDARY,
+                )
+            )
+            if spec.dot_color:
+                row_items.append(
+                    ft.Container(
+                        width=7,
+                        height=7,
+                        border_radius=ft.BorderRadius.all(RADIUS_PILL),
+                        bgcolor=spec.dot_color,
+                    )
+                )
+            if spec.badge_text:
+                row_items.append(
+                    ft.Container(
+                        bgcolor=ft.Colors.with_opacity(0.18, ACCENT_PRIMARY),
+                        border_radius=ft.BorderRadius.all(RADIUS_PILL),
+                        padding=ft.Padding.symmetric(horizontal=6, vertical=1),
+                        content=ft.Text(spec.badge_text, size=10, weight=ft.FontWeight.W_600, color=ACCENT_PRIMARY_LIGHT),
+                    )
+                )
+            pills.append(
+                ft.Container(
+                    bgcolor=ft.Colors.with_opacity(0.18, ACCENT_PRIMARY) if active else "transparent",
+                    border=ft.Border.all(
+                        1,
+                        ft.Colors.with_opacity(0.38, ACCENT_PRIMARY) if active else "transparent",
+                    ),
+                    border_radius=ft.BorderRadius.all(RADIUS_MD),
+                    padding=ft.Padding.symmetric(horizontal=14, vertical=8),
+                    ink=True,
+                    on_click=lambda _e, target=idx: self.set_tab(target),
+                    content=ft.Row(
+                        spacing=7,
+                        tight=True,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=row_items,
+                    ),
+                )
+            )
+        self._bar_row.controls = pills
+
+    def set_tab(self, idx: int, *, trigger_callback: bool = True) -> None:
+        if not (0 <= idx < len(self.panels)):
+            return
+        self.selected_index = idx
+        self.content_host.content = self.panels[idx]
+        self._rebuild_tabs()
+        if trigger_callback and self.on_change is not None:
+            self.on_change(idx)
+        if self.root.page is not None:
+            self.root.page.update()
+
+    def set_tab_badge(
+        self, idx: int, *, dot_color: str | None = None, badge_text: str | None = None
+    ) -> None:
+        if not (0 <= idx < len(self.tabs)):
+            return
+        self.tabs[idx].dot_color = dot_color
+        self.tabs[idx].badge_text = badge_text
+        self._rebuild_tabs()
 
 
 def open_confirm_dialog(
