@@ -26,9 +26,16 @@ from frontend.state.app_state import (
 )
 from frontend.theme.tokens import BG_PRIMARY, build_app_theme
 
+MIN_WINDOW_WIDTH = 900
+MIN_WINDOW_HEIGHT = 620
+DEFAULT_WINDOW_WIDTH = 1440
+DEFAULT_WINDOW_HEIGHT = 900
+SIDEBAR_FORCE_COLLAPSE_WIDTH = 1040
+SIDEBAR_AUTO_COLLAPSE_WIDTH = 1180
+
 
 def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.Row, list]:
-    """Build the streamlined 5-hub navigation shell (headless-testable with page=None)."""
+    """Build the streamlined 5-hub responsive navigation shell (headless-testable with page=None)."""
     client = api or ApiClient()
     state = AppState()
 
@@ -51,18 +58,29 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
     content_host = ft.Container(
         content=pages[TAB_HOME].root,
         expand=True,
-        padding=ft.Padding.symmetric(horizontal=26, vertical=22),
+        padding=ft.Padding.symmetric(horizontal=22, vertical=18),
     )
     offline_banner_host = ft.Container(
         visible=False,
-        padding=ft.Padding.only(left=26, right=26, top=16),
+        padding=ft.Padding.only(left=22, right=22, top=14),
     )
-    manual_collapse = {"pinned": False}
+    manual_collapse: dict[str, bool] = {"pinned": False, "value": False}
 
     def _on_sidebar_toggle(collapsed: bool) -> None:
         manual_collapse["pinned"] = True
+        manual_collapse["value"] = collapsed
         state.sidebar_collapsed = collapsed
         if page is not None:
+            page.update()
+
+    def toggle_fullscreen(force: bool | None = None) -> None:
+        new_fs = (not state.is_fullscreen) if force is None else bool(force)
+        state.is_fullscreen = new_fs
+        sidebar.set_fullscreen(new_fs)
+        if page is not None:
+            page.window.full_screen = new_fs
+            if not new_fs:
+                page.window.maximized = True
             page.update()
 
     async def check_health_and_sync() -> None:
@@ -94,6 +112,7 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
         on_select=lambda idx: switch_tab(idx),
         on_retry_health=_trigger_health_retry,
         on_toggle_collapse=_on_sidebar_toggle,
+        on_toggle_fullscreen=lambda: toggle_fullscreen(),
         on_open_crawl_status=lambda: switch_tab(TAB_COLLECT, COLLECT_LIVE),
         on_open_divar_account=lambda: switch_tab(TAB_SETTINGS, SETTINGS_DIVAR),
         backend_host=client.base_url,
@@ -113,7 +132,7 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
                 icon=ft.Icons.CLOUD_OFF_ROUNDED,
                 action=ft.Row(
                     spacing=8,
-                    tight=True,
+                    wrap=True,
                     controls=[
                         secondary_button(
                             "App Settings",
@@ -182,24 +201,63 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
     workspace_column = ft.Column(expand=True, spacing=0, controls=[offline_banner_host, content_host])
     layout = ft.Row(expand=True, spacing=0, controls=[sidebar.root, workspace_column])
 
+    def apply_viewport_size(width: float | None, height: float | None = None) -> None:
+        if width is not None and width > 0:
+            state.viewport_width = float(width)
+            if width < SIDEBAR_FORCE_COLLAPSE_WIDTH:
+                h_pad, v_pad = 14, 14
+                should_collapse = True
+            elif width < 1440:
+                h_pad, v_pad = 22, 18
+                should_collapse = (
+                    manual_collapse["value"]
+                    if manual_collapse["pinned"]
+                    else (width < SIDEBAR_AUTO_COLLAPSE_WIDTH)
+                )
+            else:
+                h_pad, v_pad = 30, 22
+                should_collapse = manual_collapse["value"] if manual_collapse["pinned"] else False
+
+            content_host.padding = ft.Padding.symmetric(horizontal=h_pad, vertical=v_pad)
+            offline_banner_host.padding = ft.Padding.only(left=h_pad, right=h_pad, top=v_pad)
+            if sidebar.collapsed != should_collapse:
+                sidebar.set_collapsed(should_collapse)
+                state.sidebar_collapsed = should_collapse
+
+        if height is not None and height > 0:
+            state.viewport_height = float(height)
+
+    layout.data = {
+        "apply_viewport_size": apply_viewport_size,
+        "toggle_fullscreen": toggle_fullscreen,
+        "sidebar": sidebar,
+        "content_host": content_host,
+        "state": state,
+    }
+
     def _handle_resize(_e: ft.ControlEvent) -> None:
-        if page is None or page.width is None or manual_collapse["pinned"]:
+        if page is None:
             return
-        should_collapse = page.width < 1140
-        if sidebar.collapsed != should_collapse:
-            sidebar.set_collapsed(should_collapse)
-            state.sidebar_collapsed = should_collapse
-            page.update()
+        apply_viewport_size(page.width, page.height)
+        page.update()
+
+    def _handle_keyboard(e: ft.KeyboardEvent) -> None:
+        if e.key == "F11":
+            toggle_fullscreen()
+        elif e.key == "Escape" and state.is_fullscreen:
+            toggle_fullscreen(force=False)
 
     if page is not None:
         page.on_resize = _handle_resize
+        page.on_keyboard_event = _handle_keyboard
+        apply_viewport_size(page.width, page.height)
         page.run_task(check_health_and_sync)
 
     return layout, pages
 
 
 async def main(page: ft.Page) -> None:
-    """Flet desktop entrypoint."""
+    """Flet desktop entrypoint with minimum window bounds and maximized full-screen workspace."""
     load_frontend_env()
     page.title = "DivarScope — Ad Explorer & Collector"
     page.theme = build_app_theme()
@@ -207,10 +265,13 @@ async def main(page: ft.Page) -> None:
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = BG_PRIMARY
     page.padding = 0
-    page.window.width = 1420
-    page.window.height = 900
-    page.window.min_width = 1040
-    page.window.min_height = 680
+    page.window.min_width = MIN_WINDOW_WIDTH
+    page.window.min_height = MIN_WINDOW_HEIGHT
+    page.window.width = DEFAULT_WINDOW_WIDTH
+    page.window.height = DEFAULT_WINDOW_HEIGHT
+    page.window.resizable = True
+    page.window.maximizable = True
+    page.window.maximized = True
 
     layout, _pages = build_shell(page)
     page.add(layout)

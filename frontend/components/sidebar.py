@@ -59,6 +59,7 @@ class NavigationSidebar:
         on_select: Callable[[int], None],
         on_retry_health: Callable[[], None] | None = None,
         on_toggle_collapse: Callable[[bool], None] | None = None,
+        on_toggle_fullscreen: Callable[[], None] | None = None,
         on_open_crawl_status: Callable[[], None] | None = None,
         on_open_divar_account: Callable[[], None] | None = None,
         backend_host: str = "127.0.0.1:8000",
@@ -66,12 +67,14 @@ class NavigationSidebar:
         self.on_select = on_select
         self.on_retry_health = on_retry_health
         self.on_toggle_collapse = on_toggle_collapse
+        self.on_toggle_fullscreen = on_toggle_fullscreen
         self.on_open_crawl_status = on_open_crawl_status
         self.on_open_divar_account = on_open_divar_account
         self.backend_host = backend_host.replace("http://", "").replace("https://", "")
 
         self.active_index: int = 0
         self.collapsed: bool = False
+        self.is_fullscreen: bool = False
         self.backend_online: bool | None = None
         self.worker_state: str = "idle"
         self.divar_authenticated: bool = False
@@ -131,11 +134,21 @@ class NavigationSidebar:
         self.backend_host = (backend_url or "").replace("http://", "").replace("https://", "").rstrip("/")
         self._rebuild_footer()
 
+    def set_fullscreen(self, is_fullscreen: bool) -> None:
+        if self.is_fullscreen == bool(is_fullscreen):
+            return
+        self.is_fullscreen = bool(is_fullscreen)
+        self._rebuild_header()
+
     def _handle_collapse_click(self, _e: ft.ControlEvent) -> None:
         new_val = not self.collapsed
         self.set_collapsed(new_val)
         if self.on_toggle_collapse is not None:
             self.on_toggle_collapse(new_val)
+
+    def _handle_fullscreen_click(self, _e: ft.ControlEvent) -> None:
+        if self.on_toggle_fullscreen is not None:
+            self.on_toggle_fullscreen()
 
     def _rebuild(self) -> None:
         self._rebuild_header()
@@ -151,6 +164,18 @@ class NavigationSidebar:
             alignment=ft.Alignment.CENTER,
             content=ft.Icon(ft.Icons.TRAVEL_EXPLORE_ROUNDED, size=19, color=TEXT_PRIMARY),
         )
+        fullscreen_btn = ft.IconButton(
+            icon=ft.Icons.FULLSCREEN_EXIT_ROUNDED if self.is_fullscreen else ft.Icons.FULLSCREEN_ROUNDED,
+            icon_size=17,
+            icon_color=TEXT_SECONDARY,
+            tooltip="Exit Full Screen (F11)" if self.is_fullscreen else "Full Screen (F11)",
+            on_click=self._handle_fullscreen_click,
+            style=ft.ButtonStyle(
+                padding=ft.Padding.all(5),
+                shape=ft.RoundedRectangleBorder(radius=RADIUS_MD),
+                overlay_color=BG_HOVER,
+            ),
+        )
         toggle_btn = ft.IconButton(
             icon=ft.Icons.MENU_ROUNDED if self.collapsed else ft.Icons.MENU_OPEN_ROUNDED,
             icon_size=18,
@@ -158,7 +183,7 @@ class NavigationSidebar:
             tooltip="Expand sidebar" if self.collapsed else "Collapse sidebar",
             on_click=self._handle_collapse_click,
             style=ft.ButtonStyle(
-                padding=ft.Padding.all(6),
+                padding=ft.Padding.all(5),
                 shape=ft.RoundedRectangleBorder(radius=RADIUS_MD),
                 overlay_color=BG_HOVER,
             ),
@@ -166,8 +191,8 @@ class NavigationSidebar:
         if self.collapsed:
             self._header_host.content = ft.Column(
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=6,
-                controls=[logo, toggle_btn],
+                spacing=4,
+                controls=[logo, toggle_btn, fullscreen_btn],
             )
         else:
             self._header_host.content = ft.Row(
@@ -175,20 +200,22 @@ class NavigationSidebar:
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.Row(
-                        spacing=10,
+                        spacing=9,
+                        expand=True,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
                             logo,
                             ft.Column(
                                 spacing=1,
+                                expand=True,
                                 controls=[
-                                    ft.Text("DivarScope", size=15, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
-                                    ft.Text("Ad Explorer & Collector", size=11, color=TEXT_MUTED),
+                                    ft.Text("DivarScope", size=14.5, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                    ft.Text("Ad Explorer", size=10.5, color=TEXT_MUTED, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                                 ],
                             ),
                         ],
                     ),
-                    toggle_btn,
+                    ft.Row(spacing=0, tight=True, controls=[fullscreen_btn, toggle_btn]),
                 ],
             )
 

@@ -36,6 +36,9 @@ class AppState:
 
     active_tab_index: int = TAB_HOME
     sidebar_collapsed: bool = False
+    is_fullscreen: bool = False
+    viewport_width: float = 1440.0
+    viewport_height: float = 900.0
     backend_online: Optional[bool] = None
     active_worker_state: str = "idle"
     active_jobs_count: int = 0
