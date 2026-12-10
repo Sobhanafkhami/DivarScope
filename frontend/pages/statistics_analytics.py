@@ -1,4 +1,4 @@
-"""Screen 9: Statistics & Analytics — Keyword performance, category pricing & multi-source insights."""
+"""Insights -> Performance & Trends: Keyword performance, categories, and pricing summary."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ from frontend.components.ui_kit import (
     build_empty_state,
     build_error_state,
     build_loading_indicator,
-    build_page_header,
     build_section_card,
+    primary_button,
     secondary_button,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
-from frontend.state.app_state import AppState
+from frontend.state.app_state import COLLECT_NEW_SEARCH, TAB_COLLECT, AppState
 from frontend.theme.tokens import (
     ACCENT_CYAN,
     ACCENT_PRIMARY,
@@ -31,7 +31,7 @@ from frontend.theme.tokens import (
 
 
 class StatisticsAnalyticsPage:
-    """Detailed keyword-level and category-level analytics across all collected classified ads."""
+    """Keyword-level and category-level performance analytics across collected ads."""
 
     def __init__(self, api: ApiClient, state: AppState) -> None:
         self.api = api
@@ -43,12 +43,14 @@ class StatisticsAnalyticsPage:
             columns=[
                 ft.DataColumn(ft.Text("Keyword")),
                 ft.DataColumn(ft.Text("Ads"), numeric=True),
-                ft.DataColumn(ft.Text("Discovered"), numeric=True),
-                ft.DataColumn(ft.Text("Avg Relevance"), numeric=True),
+                ft.DataColumn(ft.Text("Found"), numeric=True),
+                ft.DataColumn(ft.Text("Match Score"), numeric=True),
                 ft.DataColumn(ft.Text("Avg Price")),
-                ft.DataColumn(ft.Text("Last Status")),
-                ft.DataColumn(ft.Text("Last Success")),
-            ]
+                ft.DataColumn(ft.Text("Last Run")),
+                ft.DataColumn(ft.Text("Last Updated")),
+            ],
+            row_min_height=48,
+            row_max_height=60,
         )
         self.kw_host = ft.Container()
 
@@ -60,33 +62,45 @@ class StatisticsAnalyticsPage:
                 ft.DataColumn(ft.Text("Avg Price")),
                 ft.DataColumn(ft.Text("Min Price")),
                 ft.DataColumn(ft.Text("Max Price")),
-            ]
+            ],
+            row_min_height=48,
+            row_max_height=60,
         )
         self.cat_host = ft.Container()
-        self.loading_indicator = build_loading_indicator("Computing analytics...", visible=False)
+        self.loading_indicator = build_loading_indicator("Loading insights...", visible=False)
         self.error_slot = ft.Container(visible=False)
         self.root = self._build()
 
     def _build(self) -> ft.Control:
-        header = build_page_header(
-            title="Statistics & Analytics",
-            subtitle="Per-keyword yield, relevance scores, and dynamic category pricing summaries",
-            actions=[
-                self.loading_indicator,
-                secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+        toolbar = ft.Row(
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Text(
+                    "Compare how each keyword and category is performing",
+                    size=13,
+                    color=TEXT_SECONDARY,
+                ),
+                ft.Row(
+                    spacing=8,
+                    controls=[
+                        self.loading_indicator,
+                        secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+                    ],
+                ),
             ],
         )
         self.apply_analytics([], [])
         return ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO,
-            spacing=18,
+            spacing=16,
             controls=[
-                header,
+                toolbar,
                 self.error_slot,
                 self.charts_row,
-                build_section_card(title="Keyword Performance Breakdown", content=self.kw_host),
-                build_section_card(title="Category Distribution & Price Summary", content=self.cat_host),
+                build_section_card(title="Keyword Performance", content=self.kw_host),
+                build_section_card(title="Category Pricing Summary", content=self.cat_host),
             ],
         )
 
@@ -96,25 +110,34 @@ class StatisticsAnalyticsPage:
         col = {"xs": 12, "lg": 6}
         self.charts_row.controls = [
             build_bar_chart_card(
-                "Listings per Keyword",
+                "Ads per Keyword",
                 [str(k["original_keyword"]) for k in kw_stats[:8]],
                 [int(k["listings_count"]) for k in kw_stats[:8]],
                 bar_color=ACCENT_PRIMARY,
-                subtitle="Deduplicated ads linked to each keyword",
+                subtitle="Unique ads matched to each keyword",
                 col=col,
             ),
             build_bar_chart_card(
-                "Listings per Category",
+                "Ads per Category",
                 [str(c["category"]) for c in cat_stats[:8]],
                 [int(c["listings_count"]) for c in cat_stats[:8]],
                 bar_color=ACCENT_CYAN,
-                subtitle="Automatically detected categories",
+                subtitle="Categories detected automatically",
                 col=col,
             ),
         ]
 
         if not kw_stats:
-            self.kw_host.content = build_empty_state("No keyword stats yet", "Run a keyword collection job first.", height=140)
+            self.kw_host.content = build_empty_state(
+                "No keyword stats yet",
+                "Run a keyword search to start tracking ad volume and average prices.",
+                action=primary_button(
+                    "Run First Search",
+                    icon=ft.Icons.SEARCH_ROUNDED,
+                    on_click=lambda _e: self.state.navigate_to(TAB_COLLECT, COLLECT_NEW_SEARCH),
+                ),
+                height=160,
+            )
         else:
             self.kw_table.rows = [
                 ft.DataRow(
@@ -122,7 +145,7 @@ class StatisticsAnalyticsPage:
                         ft.DataCell(ft.Text(str(k.get("original_keyword", "")), weight=ft.FontWeight.W_600)),
                         ft.DataCell(ft.Text(format_int(k.get("listings_count", 0)))),
                         ft.DataCell(ft.Text(format_int(k.get("discovered_count", 0)))),
-                        ft.DataCell(ft.Text(f"{float(k.get('avg_relevance', 0.0)):.2f}")),
+                        ft.DataCell(ft.Text(f"{float(k.get('avg_relevance', 0.0)) * 100:.0f}%")),
                         ft.DataCell(ft.Text(format_price(k.get("avg_price")))),
                         ft.DataCell(build_status_badge(str(k.get("last_status") or "idle"))),
                         ft.DataCell(ft.Text(format_timestamp(k.get("last_success_at"), "Never"), size=11, color=TEXT_SECONDARY)),
@@ -133,7 +156,11 @@ class StatisticsAnalyticsPage:
             self.kw_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.kw_table])
 
         if not cat_stats:
-            self.cat_host.content = build_empty_state("No category stats yet", "Categories populate automatically from collected ads.", height=140)
+            self.cat_host.content = build_empty_state(
+                "No category breakdown yet",
+                "Categories and price ranges populate automatically once ads are collected.",
+                height=150,
+            )
         else:
             self.cat_table.rows = [
                 ft.DataRow(
@@ -161,7 +188,9 @@ class StatisticsAnalyticsPage:
             self.apply_analytics(kw_stats, cat_stats)
         except ApiClientError as exc:
             self.error_slot.visible = True
-            self.error_slot.content = build_error_state("Failed to load analytics", str(exc), on_retry=self._on_refresh)
+            self.error_slot.content = build_error_state(
+                "Could not load insights", str(exc), on_retry=self._on_refresh
+            )
             show_toast(self.page, str(exc), is_error=True)
         finally:
             self.loading_indicator.visible = False

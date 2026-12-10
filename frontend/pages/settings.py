@@ -1,4 +1,4 @@
-"""Screen 12: Settings — Backend API connection, X-API-Key, Export Directory & Diagnostics."""
+"""Connections & Settings -> App Settings: Server URL, API Key, Export Folder, and Connection Test."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import flet as ft
 from frontend.components.status_badge import build_status_badge
 from frontend.components.ui_kit import (
     build_callout_banner,
-    build_page_header,
     build_section_card,
     mono_text,
     primary_button,
@@ -19,11 +18,11 @@ from frontend.components.ui_kit import (
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.services.client_config import get_user_config_env_path, save_frontend_settings
 from frontend.state.app_state import AppState
-from frontend.theme.tokens import TEXT_MUTED, TEXT_SECONDARY, show_toast
+from frontend.theme.tokens import TEXT_SECONDARY, show_toast
 
 
 class SettingsPage:
-    """Configure remote/local FastAPI server URL, optional API key, and export folder."""
+    """Configure FastAPI server URL, optional API key, and default export directory."""
 
     def __init__(
         self,
@@ -37,43 +36,41 @@ class SettingsPage:
         self.page: ft.Page | None = None
 
         self.url_field = styled_text_field(
-            "FastAPI Backend Base URL",
+            "Server URL",
             value=self.api.base_url,
-            hint_text="http://127.0.0.1:8000 or https://your-ubuntu-vps.example.com",
+            hint_text="http://127.0.0.1:8000 or https://your-server.example.com",
             prefix_icon=ft.Icons.LINK_ROUNDED,
         )
         self.api_key_field = styled_text_field(
-            "X-API-Key (Optional for local dev, recommended for cloud server)",
+            "API Key (Optional)",
             value=self.api.api_key,
-            hint_text="Leave blank if API_KEY is empty on server",
+            hint_text="Leave blank for local dev without API_KEY",
             prefix_icon=ft.Icons.VPN_KEY_OUTLINED,
         )
         self.api_key_field.password = True
         self.api_key_field.can_reveal_password = True
 
         self.export_dir_field = styled_text_field(
-            "Default Local Export Directory",
+            "Default Export Folder",
             value=self.state.export_dir,
             prefix_icon=ft.Icons.FOLDER_OPEN_OUTLINED,
         )
         self.health_status_holder = ft.Row(spacing=8, tight=True)
-        self.health_details_text = mono_text("Click 'Test Connection' to query GET /health.", size=12, color=TEXT_SECONDARY)
+        self.health_details_text = mono_text("Click 'Test Connection' to verify server status.", size=12, color=TEXT_SECONDARY)
         self.root = self._build()
 
     def _build(self) -> ft.Control:
-        header = build_page_header(
-            title="Settings",
-            subtitle="Configure backend server endpoint, authentication header, and local desktop preferences",
-            badge=self.health_status_holder,
-            actions=[
-                secondary_button("Test Connection", icon=ft.Icons.WIFI_FIND_ROUNDED, on_click=self._on_test),
-                primary_button("Save Settings", icon=ft.Icons.SAVE_ROUNDED, on_click=self._on_save),
-            ],
-        )
-
         conn_card = build_section_card(
-            title="Backend API Connection",
-            subtitle=f"Persisted locally to {get_user_config_env_path()}",
+            title="Server Connection & Export Preferences",
+            subtitle=f"Saved locally to {get_user_config_env_path()}",
+            header_right=ft.Row(
+                spacing=8,
+                controls=[
+                    self.health_status_holder,
+                    secondary_button("Test Connection", icon=ft.Icons.WIFI_FIND_ROUNDED, on_click=self._on_test),
+                    primary_button("Save Settings", icon=ft.Icons.SAVE_ROUNDED, on_click=self._on_save),
+                ],
+            ),
             content=ft.Column(
                 spacing=14,
                 controls=[
@@ -86,11 +83,10 @@ class SettingsPage:
         )
 
         arch_banner = build_callout_banner(
-            title="Independent Desktop Client Architecture",
+            title="How DivarScope Connects",
             message=(
-                "This Flet desktop application communicates exclusively with your FastAPI backend via REST API. "
-                "It contains zero scraping logic and never connects directly to PostgreSQL — keep PostgreSQL "
-                "strictly inside your private Docker/Ubuntu internal network."
+                "This desktop app communicates exclusively with your DivarScope backend via REST API. "
+                "Your database and scraping worker stay cleanly isolated on the server."
             ),
             variant="info",
         )
@@ -98,8 +94,8 @@ class SettingsPage:
         return ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO,
-            spacing=18,
-            controls=[header, conn_card, arch_banner],
+            spacing=16,
+            controls=[conn_card, arch_banner],
         )
 
     def apply_health(self, data: dict[str, Any] | None, error: str | None = None) -> None:
@@ -114,8 +110,8 @@ class SettingsPage:
         self.health_status_holder.controls = [build_status_badge("healthy" if ok else "degraded")]
         sources = ", ".join(data.get("registered_sources") or [])
         self.health_details_text.value = (
-            f"API: {data.get('status')}  |  DB: {data.get('database')}  |  "
-            f"Worker: {data.get('worker_state')}  |  Scheduler: {data.get('scheduler_running')}  |  "
+            f"API: {data.get('status')}  |  Database: {data.get('database')}  |  "
+            f"Crawler: {data.get('worker_state')}  |  Auto-Repeat: {data.get('scheduler_running')}  |  "
             f"Sources: [{sources}]  |  Version: {data.get('version')}"
         )
 
@@ -139,7 +135,7 @@ class SettingsPage:
         self.state.export_dir = new_export
         if self.on_settings_saved:
             self.on_settings_saved()
-        show_toast(self.page, f"Saved settings to {saved_path}")
+        show_toast(self.page, f"Settings saved to {saved_path}")
         await self.refresh()
 
     async def _on_test(self, _e: ft.ControlEvent) -> None:
