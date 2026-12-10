@@ -1,0 +1,50 @@
+{
+  "token": "serv0001",
+  "share": {"title": "خدمات طراحی سایت فروشگاهی و شرکتی با سئو", "web_url": "https://divar.ir/v/serv0001"},
+  "city": {"city_id": "1", "name": "تهران", "second_slug": "tehran"},
+  "category": "computer-and-mobile-services",
+  "seo": {
+    "web_info": {
+      "title": "خدمات طراحی سایت فروشگاهی و شرکتی با سئو",
+      "city_persian": "تهران",
+      "district_persian": "جردن",
+      "category_slug_persian": "خدمات رایانه‌ای و موبایل"
+    }
+  },
+  "sections": [
+    {
+      "section_name": "BREADCRUMB",
+      "widgets": [
+        {
+          "widget_type": "BREADCRUMB",
+          "data": {"parent_items": [{"title": "خدمات"}, {"title": "رایانه و موبایل"}]}
+        }
+      ]
+    },
+    {
+      "section_name": "TITLE",
+      "widgets": [
+        {"widget_type": "LEGEND_TITLE_ROW", "data": {"title": "خدمات طراحی سایت فروشگاهی و شرکتی با سئو"}},
+        {
+          "widget_type": "EXPANDABLE_SECTION",
+          "data": {
+            "title": "امروز در تهران، جردن",
+            "widget_list": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "انتشار آگهی: ۱۹ آذر ۱۴۰۵، ۰۸:۳۰"}}]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "LIST_DATA",
+      "widgets": [
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "قیمت", "value": "توافقی"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "ساعات کاری", "value": "۹ تا ۱۸"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "پشتیبانی فنی", "value": "۱۲ ماه رایگان"}}
+      ]
+    },
+    {
+      "section_name": "DESCRIPTION",
+      "widgets": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "طراحی سایت اختصاصی با پایتون، وردپرس و بهینه‌سازی سئو."}}]
+    }
+  ]
+}

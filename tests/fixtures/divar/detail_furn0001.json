@@ -1,0 +1,51 @@
+{
+  "token": "furn0001",
+  "share": {"title": "میز ناهارخوری ۶ نفره چوب راش", "web_url": "https://divar.ir/v/furn0001"},
+  "city": {"city_id": "1", "name": "تهران", "second_slug": "tehran"},
+  "category": "tables-and-chairs",
+  "seo": {
+    "web_info": {
+      "title": "میز ناهارخوری ۶ نفره چوب راش",
+      "city_persian": "تهران",
+      "district_persian": "یافت‌آباد",
+      "category_slug_persian": "میز و صندلی"
+    }
+  },
+  "sections": [
+    {
+      "section_name": "BREADCRUMB",
+      "widgets": [
+        {
+          "widget_type": "BREADCRUMB",
+          "data": {"parent_items": [{"title": "خانه و آشپزخانه"}, {"title": "مبلمان و صنایع چوب"}, {"title": "میز و صندلی"}]}
+        }
+      ]
+    },
+    {
+      "section_name": "TITLE",
+      "widgets": [
+        {"widget_type": "LEGEND_TITLE_ROW", "data": {"title": "میز ناهارخوری ۶ نفره چوب راش"}},
+        {
+          "widget_type": "EXPANDABLE_SECTION",
+          "data": {
+            "title": "۳ ساعت پیش در تهران، یافت‌آباد",
+            "widget_list": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "انتشار آگهی: ۱۹ آذر ۱۴۰۵، ۱۱:۰۰"}}]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "LIST_DATA",
+      "widgets": [
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "جنس", "value": "چوب راش گرجستان"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "تعداد نفرات", "value": "۶ نفره"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "وضعیت", "value": "نو"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "قیمت", "value": "۲۴,۰۰۰,۰۰۰ تومان"}}
+      ]
+    },
+    {
+      "section_name": "DESCRIPTION",
+      "widgets": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "میز ناهارخوری تمام چوب راش با پارچه نانو ضدلک."}}]
+    }
+  ]
+}

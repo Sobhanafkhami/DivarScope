@@ -1,0 +1,61 @@
+{
+  "token": "veh00001",
+  "share": {"title": "پراید ۱۳۱ SE مدل ۱۳۹۸ بدون رنگ", "web_url": "https://divar.ir/v/veh00001"},
+  "city": {"city_id": "1", "name": "تهران", "second_slug": "tehran"},
+  "category": "light-vehicles",
+  "seo": {
+    "web_info": {
+      "title": "پراید ۱۳۱ SE مدل ۱۳۹۸ بدون رنگ",
+      "city_persian": "تهران",
+      "district_persian": "نارمک",
+      "category_slug_persian": "سواری و وانت"
+    }
+  },
+  "sections": [
+    {
+      "section_name": "BREADCRUMB",
+      "widgets": [
+        {
+          "widget_type": "BREADCRUMB",
+          "data": {"parent_items": [{"title": "وسایل نقلیه"}, {"title": "خودرو"}, {"title": "سواری و وانت"}]}
+        }
+      ]
+    },
+    {
+      "section_name": "TITLE",
+      "widgets": [
+        {"widget_type": "LEGEND_TITLE_ROW", "data": {"title": "پراید ۱۳۱ SE مدل ۱۳۹۸ بدون رنگ"}},
+        {
+          "widget_type": "EXPANDABLE_SECTION",
+          "data": {
+            "title": "دقایقی پیش در تهران، نارمک",
+            "widget_list": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "انتشار آگهی: ۱۹ آذر ۱۴۰۵، ۱۰:۱۵"}}]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "LIST_DATA",
+      "widgets": [
+        {
+          "widget_type": "GROUP_INFO_ROW",
+          "data": {
+            "items": [
+              {"title": "کارکرد", "value": "۸۵,۰۰۰ کیلومتر"},
+              {"title": "مدل", "value": "۱۳۹۸"},
+              {"title": "رنگ", "value": "سفید"}
+            ]
+          }
+        },
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "برند و مدل", "value": "سایپا پراید ۱۳۱ SE"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "وضعیت بدنه", "value": "سالم و بی‌خط و خش"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "گیربکس", "value": "دنده‌ای"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "قیمت", "value": "۳۴۵,۰۰۰,۰۰۰ تومان"}}
+      ]
+    },
+    {
+      "section_name": "DESCRIPTION",
+      "widgets": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "پراید ۱۳۱ بسیار تمیز، شاسی پلمپ، بیمه ۱۰ ماه."}}]
+    }
+  ]
+}

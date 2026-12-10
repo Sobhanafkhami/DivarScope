@@ -1,0 +1,69 @@
+{
+  "list_widgets": [
+    {
+      "widget_type": "POST_ROW",
+      "data": {
+        "title": "استخدام برنامه نویس پایتون ارشد (دورکاری)",
+        "middle_description_text": "حقوق ماهانه ۶۵,۰۰۰,۰۰۰ تومان",
+        "bottom_description_text": "۲ ساعت پیش در ونک",
+        "action": {
+          "payload": {
+            "token": "job00001",
+            "web_info": {
+              "title": "استخدام برنامه نویس پایتون ارشد (دورکاری)",
+              "city_persian": "تهران",
+              "district_persian": "ونک",
+              "category_slug_persian": "رایانه و فناوری اطلاعات"
+            }
+          }
+        }
+      }
+    },
+    {
+      "widget_type": "POST_ROW",
+      "data": {
+        "title": "میز ناهارخوری ۶ نفره چوب راش",
+        "middle_description_text": "۲۴,۰۰۰,۰۰۰ تومان",
+        "bottom_description_text": "۳ ساعت پیش در یافت‌آباد",
+        "action": {
+          "payload": {
+            "token": "furn0001",
+            "web_info": {
+              "title": "میز ناهارخوری ۶ نفره چوب راش",
+              "city_persian": "تهران",
+              "district_persian": "یافت‌آباد",
+              "category_slug_persian": "میز و صندلی"
+            }
+          }
+        }
+      }
+    },
+    {
+      "widget_type": "POST_ROW",
+      "data": {
+        "title": "خدمات طراحی سایت فروشگاهی و شرکتی با سئو",
+        "middle_description_text": "توافقی",
+        "bottom_description_text": "امروز در جردن",
+        "action": {
+          "payload": {
+            "token": "serv0001",
+            "web_info": {
+              "title": "خدمات طراحی سایت فروشگاهی و شرکتی با سئو",
+              "city_persian": "تهران",
+              "district_persian": "جردن",
+              "category_slug_persian": "خدمات رایانه‌ای و موبایل"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "pagination": {
+    "has_next_page": false,
+    "data": {
+      "page": 2,
+      "last_post_date": "2026-12-10T12:00:00Z",
+      "search_uid": "fixture-search-uid-001"
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "token": "elec0001",
+  "share": {
+    "title": "آیفون ۱۵ پرو مکس ۲۵۶ گیگ نات اکتیو",
+    "web_url": "https://divar.ir/v/elec0001"
+  },
+  "city": {"city_id": "1", "name": "تهران", "second_slug": "tehran"},
+  "category": "mobile-phones",
+  "seo": {
+    "web_info": {
+      "title": "آیفون ۱۵ پرو مکس ۲۵۶ گیگ نات اکتیو",
+      "city_persian": "تهران",
+      "district_persian": "گیشا",
+      "category_slug_persian": "موبایل"
+    }
+  },
+  "contact": {"phone": "09120000000"},
+  "sections": [
+    {
+      "section_name": "BREADCRUMB",
+      "widgets": [
+        {
+          "widget_type": "BREADCRUMB",
+          "data": {
+            "parent_items": [
+              {"title": "کالای دیجیتال"},
+              {"title": "موبایل و تبلت"},
+              {"title": "موبایل"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "TITLE",
+      "widgets": [
+        {"widget_type": "LEGEND_TITLE_ROW", "data": {"title": "آیفون ۱۵ پرو مکس ۲۵۶ گیگ نات اکتیو"}},
+        {
+          "widget_type": "EXPANDABLE_SECTION",
+          "data": {
+            "title": "لحظاتی پیش در تهران، گیشا",
+            "widget_list": [
+              {
+                "widget_type": "DESCRIPTION_ROW",
+                "data": {
+                  "text": "انتشار آگهی: ۱۰ آذر ۱۴۰۵، ۱۴:۳۰\nآخرین به‌روزرسانی: ۱۹ آذر ۱۴۰۵، ۱۸:۰۰"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "IMAGE",
+      "widgets": [
+        {
+          "widget_type": "IMAGE_CAROUSEL",
+          "data": {
+            "items": [
+              {
+                "image": {
+                  "url": "https://s100.divarcdn.com/static/photo/iphone15_1.webp",
+                  "thumbnail_url": "https://s100.divarcdn.com/static/photo/iphone15_thumb.webp",
+                  "alt": "آیفون ۱۵ پرو مکس"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "LIST_DATA",
+      "widgets": [
+        {
+          "widget_type": "UNEXPANDABLE_ROW",
+          "data": {"title": "برند و مدل", "value": "اپل iPhone 15 Pro Max"},
+          "action_log": {"server_side_info": {"info": {"field": "brand_model"}}}
+        },
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "حافظه داخلی", "value": "256GB"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "وضعیت", "value": "در حد نو"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "رنگ", "value": "تیتانیوم طبیعی"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "قیمت", "value": "۸۹,۵۰۰,۰۰۰ تومان"}}
+      ]
+    },
+    {
+      "section_name": "DESCRIPTION",
+      "widgets": [
+        {
+          "widget_type": "DESCRIPTION_ROW",
+          "data": {
+            "text": "گوشی iPhone 15 Pro Max پارت نامبر ZAA باتری ۹۸ درصد. تماس با 09123456789 یا چت."
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "BUSINESS_SECTION",
+      "widgets": [
+        {
+          "widget_type": "LAZY_SECTION",
+          "data": {"request_data": {"post_business_type": "premium-panel"}}
+        }
+      ]
+    }
+  ]
+}

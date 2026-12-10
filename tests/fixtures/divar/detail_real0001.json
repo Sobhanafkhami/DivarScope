@@ -1,0 +1,83 @@
+{
+  "token": "real0001",
+  "share": {"title": "آپارتمان ۱۲۰ متری ۲ خواب سعادت‌آباد", "web_url": "https://divar.ir/v/real0001"},
+  "city": {"city_id": "1", "name": "تهران", "second_slug": "tehran"},
+  "category": "apartment-sell",
+  "seo": {
+    "web_info": {
+      "title": "آپارتمان ۱۲۰ متری ۲ خواب سعادت‌آباد",
+      "city_persian": "تهران",
+      "district_persian": "سعادت‌آباد",
+      "category_slug_persian": "فروش آپارتمان"
+    }
+  },
+  "sections": [
+    {
+      "section_name": "BREADCRUMB",
+      "widgets": [
+        {
+          "widget_type": "BREADCRUMB",
+          "data": {"parent_items": [{"title": "املاک"}, {"title": "فروش مسکونی"}, {"title": "فروش آپارتمان"}]}
+        }
+      ]
+    },
+    {
+      "section_name": "TITLE",
+      "widgets": [
+        {"widget_type": "LEGEND_TITLE_ROW", "data": {"title": "آپارتمان ۱۲۰ متری ۲ خواب سعادت‌آباد"}},
+        {
+          "widget_type": "EXPANDABLE_SECTION",
+          "data": {
+            "title": "۱ ساعت پیش در تهران، سعادت‌آباد",
+            "widget_list": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "انتشار آگهی: ۱۸ آذر ۱۴۰۵، ۰۹:۰۰"}}]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "LIST_DATA",
+      "widgets": [
+        {
+          "widget_type": "GROUP_INFO_ROW",
+          "data": {
+            "items": [
+              {"title": "متراژ", "value": "۱۲۰"},
+              {"title": "ساخت", "value": "۱۴۰۰"},
+              {"title": "اتاق", "value": "۲"}
+            ]
+          }
+        },
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "قیمت کل", "value": "۱۸,۵۰۰,۰۰۰,۰۰۰ تومان"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "طبقه", "value": "۴ از ۵"}},
+        {
+          "widget_type": "GROUP_FEATURE_ROW",
+          "data": {
+            "items": [
+              {"title": "آسانسور", "available": true},
+              {"title": "پارکینگ", "available": true},
+              {"title": "انباری", "available": true}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "MAP",
+      "widgets": [
+        {
+          "widget_type": "MAP_ROW",
+          "data": {
+            "location": {
+              "type": "FUZZY",
+              "fuzzy_data": {"point": {"latitude": 35.7805, "longitude": 51.375}, "radius": 500}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "DESCRIPTION",
+      "widgets": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "آپارتمان خوش‌نقشه با نور عالی و پارکینگ سندی."}}]
+    }
+  ]
+}

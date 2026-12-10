@@ -1,0 +1,56 @@
+{
+  "token": "job00001",
+  "share": {"title": "استخدام برنامه نویس پایتون ارشد (دورکاری)", "web_url": "https://divar.ir/v/job00001"},
+  "city": {"city_id": "1", "name": "تهران", "second_slug": "tehran"},
+  "category": "it-computer-jobs",
+  "seo": {
+    "web_info": {
+      "title": "استخدام برنامه نویس پایتون ارشد (دورکاری)",
+      "city_persian": "تهران",
+      "district_persian": "ونک",
+      "category_slug_persian": "رایانه و فناوری اطلاعات"
+    }
+  },
+  "sections": [
+    {
+      "section_name": "BREADCRUMB",
+      "widgets": [
+        {
+          "widget_type": "BREADCRUMB",
+          "data": {"parent_items": [{"title": "استخدام و کاریابی"}, {"title": "رایانه و فناوری اطلاعات"}]}
+        }
+      ]
+    },
+    {
+      "section_name": "TITLE",
+      "widgets": [
+        {"widget_type": "LEGEND_TITLE_ROW", "data": {"title": "استخدام برنامه نویس پایتون ارشد (دورکاری)"}},
+        {
+          "widget_type": "EXPANDABLE_SECTION",
+          "data": {
+            "title": "۲ ساعت پیش در تهران، ونک",
+            "widget_list": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "انتشار آگهی: ۱۹ آذر ۱۴۰۵، ۱۲:۰۰"}}]
+          }
+        }
+      ]
+    },
+    {
+      "section_name": "LIST_DATA",
+      "widgets": [
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "نوع همکاری", "value": "تمام وقت"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "حقوق ماهانه", "value": "۶۵,۰۰۰,۰۰۰ تومان"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "سابقه کار", "value": "حداقل ۳ سال"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "دورکاری", "value": "دارد"}},
+        {"widget_type": "UNEXPANDABLE_ROW", "data": {"title": "بیمه", "value": "دارد"}}
+      ]
+    },
+    {
+      "section_name": "DESCRIPTION",
+      "widgets": [{"widget_type": "DESCRIPTION_ROW", "data": {"text": "تسلط به Python، FastAPI، PostgreSQL و Docker."}}]
+    },
+    {
+      "section_name": "BUSINESS_SECTION",
+      "widgets": [{"widget_type": "LAZY_SECTION", "data": {"request_data": {"post_business_type": "company-panel"}}}]
+    }
+  ]
+}

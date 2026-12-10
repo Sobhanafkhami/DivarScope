@@ -1,0 +1,72 @@
+{
+  "list_widgets": [
+    {
+      "widget_type": "POST_ROW",
+      "data": {
+        "title": "آیفون ۱۵ پرو مکس ۲۵۶ گیگ نات اکتیو",
+        "middle_description_text": "۸۹,۵۰۰,۰۰۰ تومان",
+        "bottom_description_text": "لحظاتی پیش در گیشا",
+        "image_url": "https://s100.divarcdn.com/static/photo/iphone15_thumb.webp",
+        "action": {
+          "payload": {
+            "token": "elec0001",
+            "web_info": {
+              "title": "آیفون ۱۵ پرو مکس ۲۵۶ گیگ نات اکتیو",
+              "city_persian": "تهران",
+              "district_persian": "گیشا",
+              "category_slug_persian": "موبایل"
+            }
+          }
+        }
+      }
+    },
+    {
+      "widget_type": "POST_ROW",
+      "data": {
+        "title": "پراید ۱۳۱ SE مدل ۱۳۹۸ بدون رنگ",
+        "middle_description_text": "۳۴۵,۰۰۰,۰۰۰ تومان",
+        "bottom_description_text": "دقایقی پیش در نارمک",
+        "image_url": "https://s100.divarcdn.com/static/photo/pride131_thumb.webp",
+        "action": {
+          "payload": {
+            "token": "veh00001",
+            "web_info": {
+              "title": "پراید ۱۳۱ SE مدل ۱۳۹۸ بدون رنگ",
+              "city_persian": "تهران",
+              "district_persian": "نارمک",
+              "category_slug_persian": "سواری و وانت"
+            }
+          }
+        }
+      }
+    },
+    {
+      "widget_type": "POST_ROW",
+      "data": {
+        "title": "آپارتمان ۱۲۰ متری ۲ خواب سعادت‌آباد",
+        "middle_description_text": "۱۸,۵۰۰,۰۰۰,۰۰۰ تومان",
+        "bottom_description_text": "۱ ساعت پیش در سعادت‌آباد",
+        "image_url": "https://s100.divarcdn.com/static/photo/apt120_thumb.webp",
+        "action": {
+          "payload": {
+            "token": "real0001",
+            "web_info": {
+              "title": "آپارتمان ۱۲۰ متری ۲ خواب سعادت‌آباد",
+              "city_persian": "تهران",
+              "district_persian": "سعادت‌آباد",
+              "category_slug_persian": "فروش آپارتمان"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "pagination": {
+    "has_next_page": true,
+    "data": {
+      "page": 1,
+      "last_post_date": "2026-12-10T15:00:00Z",
+      "search_uid": "fixture-search-uid-001"
+    }
+  }
+}
