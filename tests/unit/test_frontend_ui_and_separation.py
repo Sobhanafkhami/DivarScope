@@ -376,6 +376,10 @@ def test_five_hub_shell_instantiates_and_renders_all_flows() -> None:
     assert len(settings_hub.tabs.panels) == 3
 
     account_pg = settings_hub.divar_page
+    assert dash.state.divar_quota_limit == 200
+    assert dash.state.divar_quota_remaining == 200
+    assert account_pg.quota_limit_field.value == "200"
+    assert "200" in account_pg.quota_summary_text.value
     account_pg.apply_session(
         {
             "authenticated": True,
@@ -385,15 +389,17 @@ def test_five_hub_shell_instantiates_and_renders_all_flows() -> None:
             "token_preview": "eyJhbGciOi...abcdef",
             "has_pending_otp": False,
             "has_refresh_token": True,
-            "daily_quota_limit": 25,
+            "daily_quota_limit": 200,
             "daily_fetches_used": 3,
-            "daily_quota_remaining": 22,
+            "daily_quota_remaining": 197,
             "quota_reset_date": "2026-12-10",
             "total_fetches": 12,
             "status_message": "Connected via OTP.",
         }
     )
     assert account_pg.logout_btn.disabled is False
+    account_pg.quota_limit_field.value = "200"
+    assert account_pg.validate_quota_input() == 200
     account_pg.quota_limit_field.value = "30"
     assert account_pg.validate_quota_input() == 30
     account_pg.quota_limit_field.value = "999"

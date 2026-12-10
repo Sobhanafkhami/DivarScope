@@ -205,6 +205,8 @@ async def test_divar_otp_flow_single_fetch_queue_and_export(
         st0 = await client.get("/api/v1/divar-auth/status")
         assert st0.status_code == 200
         assert st0.json()["authenticated"] is False
+        assert st0.json()["daily_quota_limit"] == 200
+        assert st0.json()["daily_quota_remaining"] == 200
 
         # 2. Request OTP -> Resend -> Wrong code -> Valid code
         r_req = await client.post(
