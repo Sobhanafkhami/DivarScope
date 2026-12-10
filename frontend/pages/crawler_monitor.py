@@ -1,9 +1,9 @@
-"""Screen 4: Crawler Monitor — Live multi-source job telemetry, pause/resume/stop, task slices & logs."""
+"""Collect -> Live Activity: Real-time crawler progress, pause/resume/stop, tasks, and activity log."""
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import flet as ft
 
@@ -13,7 +13,6 @@ from frontend.components.ui_kit import (
     build_data_table,
     build_empty_state,
     build_error_state,
-    build_page_header,
     build_section_card,
     build_tag_chip,
     danger_button,
@@ -23,7 +22,7 @@ from frontend.components.ui_kit import (
     secondary_button,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
-from frontend.state.app_state import AppState
+from frontend.state.app_state import COLLECT_NEW_SEARCH, TAB_COLLECT, AppState
 from frontend.theme.tokens import (
     ACCENT_CYAN,
     ACCENT_PRIMARY,
@@ -39,16 +38,25 @@ from frontend.theme.tokens import (
     TEXT_SECONDARY,
     format_int,
     format_timestamp,
+    humanize_worker_state,
     show_toast,
 )
 
 
 class CrawlerMonitorPage:
-    """Real-time monitoring and control center for background collection jobs and recurring scheduler."""
+    """Real-time monitoring and control center for background searches and recurring schedules."""
 
-    def __init__(self, api: ApiClient, state: AppState) -> None:
+    def __init__(
+        self,
+        api: ApiClient,
+        state: AppState,
+        on_start_new_search: Callable[[], None] | None = None,
+        on_worker_update: Callable[[str], None] | None = None,
+    ) -> None:
         self.api = api
         self.state = state
+        self.on_start_new_search = on_start_new_search
+        self.on_worker_update = on_worker_update
         self.page: ft.Page | None = None
 
         self._polling = False
@@ -61,33 +69,39 @@ class CrawlerMonitorPage:
         self.pause_btn = secondary_button("Pause", icon=ft.Icons.PAUSE_ROUNDED, on_click=self._on_pause, disabled=True)
         self.resume_btn = primary_button("Resume", icon=ft.Icons.PLAY_ARROW_ROUNDED, on_click=self._on_resume, disabled=True)
         self.stop_btn = danger_button("Stop", icon=ft.Icons.STOP_ROUNDED, on_click=self._on_stop, disabled=True)
-        self.sched_btn = secondary_button("Start Scheduler", icon=ft.Icons.SCHEDULE_ROUNDED, on_click=self._on_toggle_scheduler)
+        self.sched_btn = secondary_button(
+            "Auto-Repeat: Off (0)",
+            icon=ft.Icons.SCHEDULE_ROUNDED,
+            tooltip="Automatically run saved keywords on their schedule",
+            on_click=self._on_toggle_scheduler,
+        )
         self._scheduler_running = False
 
         self.progress_bar = ft.ProgressBar(value=0.0, color=ACCENT_CYAN, bgcolor=BORDER_SUBTLE, height=8)
-        self.job_meta_text = ft.Text("No active or recent job.", size=12, color=TEXT_SECONDARY)
+        self.job_meta_text = ft.Text("No active search running.", size=12, color=TEXT_SECONDARY)
         self.kpi_row = ft.ResponsiveRow(spacing=12, run_spacing=12)
 
         self.tasks_table = build_data_table(
             columns=[
-                ft.DataColumn(ft.Text("Source")),
+                ft.DataColumn(ft.Text("Site")),
                 ft.DataColumn(ft.Text("Keyword")),
                 ft.DataColumn(ft.Text("Status")),
                 ft.DataColumn(ft.Text("Pages"), numeric=True),
-                ft.DataColumn(ft.Text("Discovered"), numeric=True),
+                ft.DataColumn(ft.Text("Found"), numeric=True),
                 ft.DataColumn(ft.Text("Saved"), numeric=True),
-                ft.DataColumn(ft.Text("Dupes"), numeric=True),
+                ft.DataColumn(ft.Text("Duplicates"), numeric=True),
                 ft.DataColumn(ft.Text("Errors"), numeric=True),
             ],
             column_spacing=14,
+            row_min_height=46,
+            row_max_height=58,
         )
         self.tasks_host = ft.Container()
 
         self.jobs_table = build_data_table(
             columns=[
-                ft.DataColumn(ft.Text("Job ID")),
-                ft.DataColumn(ft.Text("Name")),
-                ft.DataColumn(ft.Text("Sources")),
+                ft.DataColumn(ft.Text("Run")),
+                ft.DataColumn(ft.Text("Sites")),
                 ft.DataColumn(ft.Text("Status")),
                 ft.DataColumn(ft.Text("Pages"), numeric=True),
                 ft.DataColumn(ft.Text("Saved"), numeric=True),
@@ -95,29 +109,56 @@ class CrawlerMonitorPage:
                 ft.DataColumn(ft.Text("Started")),
             ],
             column_spacing=14,
+            row_min_height=48,
+            row_max_height=60,
         )
         self.jobs_host = ft.Container()
 
-        self.log_list = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, height=240)
+        self.log_list = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, height=220)
         self.error_slot = ft.Container(visible=False)
         self.root = self._build()
 
+    def _go_new_search(self, _e: ft.ControlEvent | None = None) -> None:
+        if self.on_start_new_search is not None:
+            self.on_start_new_search()
+        else:
+            self.state.navigate_to(TAB_COLLECT, COLLECT_NEW_SEARCH)
+
     def _build(self) -> ft.Control:
-        header = build_page_header(
-            title="Crawler Monitor",
-            subtitle="Live execution telemetry, per-source/keyword task isolation, and pause/resume/stop controls",
-            badge=self.status_holder,
-            actions=[
-                self.sched_btn,
-                self.pause_btn,
-                self.resume_btn,
-                self.stop_btn,
-                secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
-            ],
+        toolbar = build_section_card(
+            padding=14,
+            content=ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                wrap=True,
+                spacing=12,
+                controls=[
+                    ft.Row(
+                        spacing=10,
+                        tight=True,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Text("Crawler Status:", size=13, weight=ft.FontWeight.W_600, color=TEXT_PRIMARY),
+                            self.status_holder,
+                        ],
+                    ),
+                    ft.Row(
+                        spacing=8,
+                        wrap=True,
+                        controls=[
+                            self.sched_btn,
+                            self.pause_btn,
+                            self.resume_btn,
+                            self.stop_btn,
+                            secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+                        ],
+                    ),
+                ],
+            ),
         )
 
         progress_card = build_section_card(
-            title="Active / Latest Collection Job",
+            title="Current / Latest Search Run",
             content=ft.Column(
                 spacing=10,
                 controls=[
@@ -129,8 +170,8 @@ class CrawlerMonitorPage:
         )
 
         tasks_card = build_section_card(
-            title="Per-Source & Per-Keyword Task Breakdown",
-            subtitle="Each (source, keyword) slice executes independently with isolated error handling",
+            title="Search Tasks",
+            subtitle="Progress per site and keyword (an error in one task never stops the others)",
             content=self.tasks_host,
         )
 
@@ -142,7 +183,7 @@ class CrawlerMonitorPage:
             ],
         )
         logs_card = build_section_card(
-            title="Live Structured Logs",
+            title="Activity Log",
             header_right=log_filters,
             content=ft.Container(
                 bgcolor=BG_INPUT,
@@ -154,8 +195,8 @@ class CrawlerMonitorPage:
         )
 
         history_card = build_section_card(
-            title="Job History",
-            subtitle="Recent collection jobs across all triggers",
+            title="Recent Runs",
+            subtitle="Previous manual and scheduled searches",
             content=self.jobs_host,
         )
 
@@ -165,12 +206,12 @@ class CrawlerMonitorPage:
         return ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO,
-            spacing=18,
-            controls=[header, self.error_slot, progress_card, tasks_card, logs_card, history_card],
+            spacing=16,
+            controls=[self.error_slot, toolbar, progress_card, tasks_card, logs_card, history_card],
         )
 
     def start_polling(self) -> None:
-        if self._polling or self.page is None:
+        if self._polling or self.page is None or not hasattr(self.page, "run_task"):
             return
         self._polling = True
         self._poll_task = self.page.run_task(self._poll_loop)
@@ -202,14 +243,14 @@ class CrawlerMonitorPage:
             if self._log_level_filter == "ALL" or str(log.get("level", "")).upper() == self._log_level_filter
         ]
         if not filtered:
-            self.log_list.controls = [ft.Text("No log events matching filter.", size=12, color=TEXT_MUTED)]
+            self.log_list.controls = [ft.Text("No activity events yet.", size=12, color=TEXT_MUTED)]
             return
 
         lvl_colors = {"INFO": COLOR_INFO, "WARNING": COLOR_WARNING, "ERROR": COLOR_ERROR}
         controls: list[ft.Control] = []
         for entry in filtered[:120]:
             lvl = str(entry.get("level", "INFO")).upper()
-            src = entry.get("source_code") or "engine"
+            src = entry.get("source_code") or "system"
             ts = format_timestamp(entry.get("timestamp"))
             controls.append(
                 ft.Row(
@@ -220,7 +261,7 @@ class CrawlerMonitorPage:
                         build_tag_chip(lvl, lvl_colors.get(lvl, TEXT_SECONDARY), mono=True),
                         build_tag_chip(str(src), ACCENT_CYAN, mono=True),
                         ft.Text(
-                            f"[{entry.get('event', '')}] {entry.get('message', '')}",
+                            f"{entry.get('message', '')}",
                             size=12,
                             color=TEXT_PRIMARY,
                             expand=True,
@@ -235,13 +276,16 @@ class CrawlerMonitorPage:
         is_running = bool(data.get("is_running", False))
         self.state.active_worker_state = worker_state
         self.status_holder.controls = [build_status_badge(worker_state)]
+        if self.on_worker_update is not None:
+            self.on_worker_update(worker_state)
 
         sched = data.get("scheduler") or {}
         self._scheduler_running = bool(sched.get("is_running", False))
+        kw_count = int(sched.get("scheduled_keywords_count", 0) or 0)
         self.sched_btn.content = (
-            f"Stop Scheduler ({sched.get('scheduled_keywords_count', 0)} kws)"
+            f"Auto-Repeat: On ({kw_count})"
             if self._scheduler_running
-            else f"Start Scheduler ({sched.get('scheduled_keywords_count', 0)} kws)"
+            else f"Auto-Repeat: Off ({kw_count})"
         )
 
         active_jobs = data.get("active_jobs") or []
@@ -254,32 +298,36 @@ class CrawlerMonitorPage:
 
         col = {"xs": 6, "sm": 4, "lg": 2}
         if not job:
-            self.job_meta_text.value = "No active or previous collection jobs yet."
+            self.job_meta_text.value = "Ready to collect — start a search from the New Search tab."
             self.progress_bar.value = 0.0
             self.kpi_row.controls = [
                 build_kpi_card("Pages", "0", icon=ft.Icons.PAGES_OUTLINED, compact=True, col=col),
-                build_kpi_card("Discovered", "0", icon=ft.Icons.SEARCH_ROUNDED, compact=True, col=col),
+                build_kpi_card("Found", "0", icon=ft.Icons.SEARCH_ROUNDED, compact=True, col=col),
                 build_kpi_card("Saved", "0", icon=ft.Icons.SAVE_ALT_ROUNDED, accent=COLOR_SUCCESS, compact=True, col=col),
                 build_kpi_card("Updated", "0", icon=ft.Icons.UPDATE_ROUNDED, accent=ACCENT_CYAN, compact=True, col=col),
                 build_kpi_card("Duplicates", "0", icon=ft.Icons.CONTENT_COPY_ROUNDED, accent=COLOR_WARNING, compact=True, col=col),
                 build_kpi_card("Errors", "0", icon=ft.Icons.ERROR_OUTLINE_ROUNDED, accent=COLOR_ERROR, compact=True, col=col),
             ]
-            self.tasks_host.content = build_empty_state("No task slices", "Start a collection job to inspect source/keyword progress.", height=130)
+            self.tasks_host.content = build_empty_state(
+                "No active tasks",
+                "Start a search to follow progress per site and keyword here.",
+                icon=ft.Icons.TRACK_CHANGES_OUTLINED,
+                action=primary_button("New Search", icon=ft.Icons.SEARCH_ROUNDED, on_click=self._go_new_search),
+                height=160,
+            )
         else:
             pct = float(job.get("progress_percent", 0.0) or 0.0)
             self.progress_bar.value = max(0.0, min(1.0, pct / 100.0))
             active_src = job.get("active_source") or "—"
             active_kw = job.get("active_keyword") or "—"
-            last_req = job.get("last_request_status") or "—"
             last_ok = format_timestamp(job.get("last_successful_request_at"), "—")
             self.job_meta_text.value = (
-                f"Job: {job.get('job_id')}  |  Status: {str(job.get('status', '')).upper()}  |  "
-                f"Active Source: {active_src}  |  Active Keyword: {active_kw}  |  "
-                f"Last Request: {last_req} ({last_ok})"
+                f"Run: {job.get('name') or job.get('job_id')}  ·  Status: {humanize_worker_state(str(job.get('status', '')))}  ·  "
+                f"Site: {active_src}  ·  Keyword: {active_kw}  ·  Last update: {last_ok}"
             )
             self.kpi_row.controls = [
                 build_kpi_card("Pages", format_int(job.get("pages_processed", 0)), icon=ft.Icons.PAGES_OUTLINED, compact=True, col=col),
-                build_kpi_card("Discovered", format_int(job.get("listings_discovered", 0)), icon=ft.Icons.SEARCH_ROUNDED, accent=ACCENT_PRIMARY, compact=True, col=col),
+                build_kpi_card("Found", format_int(job.get("listings_discovered", 0)), icon=ft.Icons.SEARCH_ROUNDED, accent=ACCENT_PRIMARY, compact=True, col=col),
                 build_kpi_card("Saved", format_int(job.get("listings_saved", 0)), icon=ft.Icons.SAVE_ALT_ROUNDED, accent=COLOR_SUCCESS, compact=True, col=col),
                 build_kpi_card("Updated", format_int(job.get("listings_updated", 0)), icon=ft.Icons.UPDATE_ROUNDED, accent=ACCENT_CYAN, compact=True, col=col),
                 build_kpi_card("Duplicates", format_int(job.get("duplicates_count", 0)), icon=ft.Icons.CONTENT_COPY_ROUNDED, accent=COLOR_WARNING, compact=True, col=col),
@@ -287,13 +335,17 @@ class CrawlerMonitorPage:
             ]
             tasks = job.get("tasks") or []
             if not tasks:
-                self.tasks_host.content = build_empty_state("No task slices", "No per-keyword tasks recorded.", height=120)
+                self.tasks_host.content = build_empty_state(
+                    "No tasks yet",
+                    "Task breakdown will appear once the search begins.",
+                    height=130,
+                )
             else:
                 self.tasks_table.rows = [
                     ft.DataRow(
                         cells=[
                             ft.DataCell(build_tag_chip(str(t.get("source_code", "")), ACCENT_CYAN, mono=True)),
-                            ft.DataCell(ft.Text(str(t.get("keyword_text") or f"KW #{t.get('keyword_id')}"), size=12)),
+                            ft.DataCell(ft.Text(str(t.get("keyword_text") or f"Keyword #{t.get('keyword_id')}"), size=12)),
                             ft.DataCell(build_status_badge(str(t.get("status", "pending")))),
                             ft.DataCell(ft.Text(format_int(t.get("pages_processed", 0)))),
                             ft.DataCell(ft.Text(format_int(t.get("listings_discovered", 0)))),
@@ -312,13 +364,27 @@ class CrawlerMonitorPage:
     def apply_jobs(self, jobs: list[dict[str, Any]]) -> None:
         if not jobs:
             self.jobs_table.rows = []
-            self.jobs_host.content = build_empty_state("No jobs recorded", "Completed and active jobs will appear here.", height=140)
+            self.jobs_host.content = build_empty_state(
+                "No searches run yet",
+                "Your completed and active search runs will show up here.",
+                icon=ft.Icons.HISTORY_ROUNDED,
+                action=primary_button("Run Your First Search", icon=ft.Icons.SEARCH_ROUNDED, on_click=self._go_new_search),
+                height=160,
+            )
             return
         self.jobs_table.rows = [
             ft.DataRow(
                 cells=[
-                    ft.DataCell(mono_text(str(j.get("job_id", "")), size=11)),
-                    ft.DataCell(ft.Text(str(j.get("name") or "Collection Job"), size=12)),
+                    ft.DataCell(
+                        ft.Column(
+                            spacing=2,
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            controls=[
+                                ft.Text(str(j.get("name") or "Keyword Search"), size=12, weight=ft.FontWeight.W_600),
+                                ft.Text(str(j.get("job_id", "")), size=10.5, color=TEXT_MUTED),
+                            ],
+                        )
+                    ),
                     ft.DataCell(ft.Text(", ".join(j.get("source_ids") or []), size=11, color=TEXT_SECONDARY)),
                     ft.DataCell(build_status_badge(str(j.get("status", "")))),
                     ft.DataCell(ft.Text(format_int(j.get("pages_processed", 0)))),
@@ -334,7 +400,7 @@ class CrawlerMonitorPage:
     async def _on_pause(self, _e: ft.ControlEvent) -> None:
         try:
             await self.api.pause_crawler(self._current_job_id)
-            show_toast(self.page, "Job paused.")
+            show_toast(self.page, "Search paused.")
             await self.refresh()
         except ApiClientError as exc:
             show_toast(self.page, str(exc), is_error=True)
@@ -342,7 +408,7 @@ class CrawlerMonitorPage:
     async def _on_resume(self, _e: ft.ControlEvent) -> None:
         try:
             await self.api.resume_crawler(self._current_job_id)
-            show_toast(self.page, "Job resumed.")
+            show_toast(self.page, "Search resumed.")
             await self.refresh()
         except ApiClientError as exc:
             show_toast(self.page, str(exc), is_error=True)
@@ -351,16 +417,16 @@ class CrawlerMonitorPage:
         async def _do_stop() -> None:
             try:
                 await self.api.stop_crawler(self._current_job_id)
-                show_toast(self.page, "Stop signal sent cleanly.")
+                show_toast(self.page, "Stop requested — finishing current request.")
                 await self.refresh()
             except ApiClientError as exc:
                 show_toast(self.page, str(exc), is_error=True)
 
         open_confirm_dialog(
             self.page,
-            title="Stop Active Job",
-            message="Gracefully stop the running collection job after the current request finishes?",
-            confirm_label="Stop Job",
+            title="Stop Active Search?",
+            message="Stop the running search cleanly after the current request finishes?",
+            confirm_label="Stop Search",
             is_destructive=True,
             on_confirm=_do_stop,
         )
@@ -369,10 +435,10 @@ class CrawlerMonitorPage:
         try:
             if self._scheduler_running:
                 await self.api.stop_scheduler()
-                show_toast(self.page, "Recurring scheduler stopped.")
+                show_toast(self.page, "Auto-repeat schedule paused.")
             else:
                 await self.api.start_scheduler()
-                show_toast(self.page, "Recurring scheduler started.")
+                show_toast(self.page, "Auto-repeat schedule started.")
             await self.refresh()
         except ApiClientError as exc:
             show_toast(self.page, str(exc), is_error=True)
@@ -389,7 +455,9 @@ class CrawlerMonitorPage:
         except ApiClientError as exc:
             if not silent:
                 self.error_slot.visible = True
-                self.error_slot.content = build_error_state("Monitor sync failed", str(exc), on_retry=self._on_refresh)
+                self.error_slot.content = build_error_state(
+                    "Could not load live activity", str(exc), on_retry=self._on_refresh
+                )
         finally:
             if self.page:
                 self.page.update()

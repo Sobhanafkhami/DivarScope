@@ -1,8 +1,8 @@
-"""Screen 2: Keyword Manager — CRUD, enable/disable, recurring schedules, per-keyword stats."""
+"""Collect -> Saved Keywords: CRUD, enable/disable, recurring auto-search, and quick Run."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 import flet as ft
 
@@ -12,12 +12,9 @@ from frontend.components.ui_kit import (
     build_empty_state,
     build_error_state,
     build_loading_indicator,
-    build_page_header,
     build_section_card,
     build_tag_chip,
-    danger_button,
     ghost_button,
-    mono_text,
     open_confirm_dialog,
     primary_button,
     secondary_button,
@@ -25,7 +22,7 @@ from frontend.components.ui_kit import (
     styled_text_field,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
-from frontend.state.app_state import AppState
+from frontend.state.app_state import COLLECT_LIVE, TAB_COLLECT, AppState
 from frontend.theme.tokens import (
     ACCENT_CYAN,
     ACCENT_PRIMARY_LIGHT,
@@ -42,11 +39,17 @@ from frontend.theme.tokens import (
 
 
 class KeywordManagerPage:
-    """Manage user-defined keywords, matching modes, recurring schedules, and stats."""
+    """Manage saved keywords, match rules, recurring auto-runs, and one-click execution."""
 
-    def __init__(self, api: ApiClient, state: AppState) -> None:
+    def __init__(
+        self,
+        api: ApiClient,
+        state: AppState,
+        on_job_started: Callable[[str | None], None] | None = None,
+    ) -> None:
         self.api = api
         self.state = state
+        self.on_job_started = on_job_started
         self.page: ft.Page | None = None
         self._keywords: list[dict[str, Any]] = []
 
@@ -59,8 +62,8 @@ class KeywordManagerPage:
         )
         self.kw_input = styled_text_field(
             "New Keyword",
-            hint_text="iPhone 15 Pro Max / استخدام پایتون / دستگاه CNC",
-            col={"xs": 12, "md": 5},
+            hint_text="iPhone 15 Pro / استخدام پایتون / دستگاه CNC",
+            col={"xs": 12, "md": 4},
         )
         self.match_mode_dd = styled_dropdown(
             "Match Mode",
@@ -68,81 +71,74 @@ class KeywordManagerPage:
             options=[
                 ft.dropdown.Option("partial", "Partial Match"),
                 ft.dropdown.Option("exact", "Exact Phrase"),
-                ft.dropdown.Option("multi_token", "Multi-Token (All Words)"),
+                ft.dropdown.Option("multi_token", "All Words"),
             ],
             col={"xs": 12, "sm": 6, "md": 2},
         )
         self.cities_input = styled_text_field(
-            "Cities (optional)",
+            "City (Optional)",
             value="tehran",
             hint_text="tehran, mashhad or all",
             col={"xs": 12, "sm": 6, "md": 2},
         )
         self.interval_input = styled_text_field(
-            "Auto Interval (min)",
+            "Auto-Repeat (min)",
             value="",
-            hint_text="e.g. 60 (blank=manual)",
+            hint_text="60 (blank = manual)",
             col={"xs": 12, "sm": 6, "md": 2},
         )
-        self.add_btn = primary_button("Add Keyword", icon=ft.Icons.ADD_ROUNDED, on_click=self._on_add_keyword)
+        self.add_btn = primary_button("Save Keyword", icon=ft.Icons.ADD_ROUNDED, on_click=self._on_add_keyword)
         self.loading_indicator = build_loading_indicator("Loading keywords...", visible=False)
         self.error_slot = ft.Container(visible=False)
 
         self.table = build_data_table(
             columns=[
                 ft.DataColumn(ft.Text("Keyword")),
-                ft.DataColumn(ft.Text("Normalized")),
-                ft.DataColumn(ft.Text("Mode")),
-                ft.DataColumn(ft.Text("Enabled")),
+                ft.DataColumn(ft.Text("Match")),
+                ft.DataColumn(ft.Text("Active")),
                 ft.DataColumn(ft.Text("Schedule")),
                 ft.DataColumn(ft.Text("Ads"), numeric=True),
-                ft.DataColumn(ft.Text("Last Status")),
-                ft.DataColumn(ft.Text("Last Success")),
+                ft.DataColumn(ft.Text("Last Run")),
                 ft.DataColumn(ft.Text("Actions")),
             ],
             column_spacing=14,
+            row_min_height=50,
+            row_max_height=66,
         )
         self.table_host = ft.Container()
         self.root = self._build()
 
     def _build(self) -> ft.Control:
-        header = build_page_header(
-            title="Keyword Manager",
-            subtitle="Add, edit, toggle, and schedule universal search keywords across any category",
-            actions=[
-                self.loading_indicator,
-                secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
-            ],
-        )
-
         add_card = build_section_card(
-            title="Add New Keyword",
-            subtitle="Enter any product, job, vehicle, real-estate, or service keyword — no category selection required",
-            content=ft.Column(
-                spacing=12,
+            title="Save a New Keyword",
+            subtitle="Save searches you run often, or set an auto-repeat interval",
+            header_right=ft.Row(
+                spacing=8,
                 controls=[
-                    ft.ResponsiveRow(
-                        spacing=12,
-                        run_spacing=12,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            self.kw_input,
-                            self.match_mode_dd,
-                            self.cities_input,
-                            self.interval_input,
-                            ft.Container(col={"xs": 12, "md": 1}, content=self.add_btn),
-                        ],
-                    )
+                    self.loading_indicator,
+                    secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+                ],
+            ),
+            content=ft.ResponsiveRow(
+                spacing=12,
+                run_spacing=12,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    self.kw_input,
+                    self.match_mode_dd,
+                    self.cities_input,
+                    self.interval_input,
+                    ft.Container(col={"xs": 12, "md": 2}, content=self.add_btn),
                 ],
             ),
         )
 
         list_card = build_section_card(
-            title="Configured Keywords",
+            title="Saved Keywords",
             header_right=ft.Row(
                 spacing=8,
                 controls=[
-                    ft.Container(width=260, content=self.search_field),
+                    ft.Container(width=240, content=self.search_field),
                     secondary_button("Search", on_click=self._on_refresh),
                 ],
             ),
@@ -153,8 +149,8 @@ class KeywordManagerPage:
         return ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO,
-            spacing=18,
-            controls=[header, self.error_slot, add_card, list_card],
+            spacing=16,
+            controls=[self.error_slot, add_card, list_card],
         )
 
     def build_create_payload(self) -> dict[str, Any]:
@@ -191,10 +187,20 @@ class KeywordManagerPage:
         self._keywords = items
         if not items:
             self.table.rows = []
+            has_search = bool((self.search_field.value or "").strip())
             self.table_host.content = build_empty_state(
-                title="No keywords configured",
-                description="Add a keyword above (e.g. 'iPhone 15 Pro Max' or 'پراید ۱۳۱') to begin.",
-                icon=ft.Icons.KEY_OUTLINED,
+                title="No matching saved keywords" if has_search else "No saved keywords yet",
+                description=(
+                    "Try clearing your search filter to see all saved keywords."
+                    if has_search
+                    else "Save a keyword above to reuse it in searches or run it automatically on a schedule."
+                ),
+                icon=ft.Icons.BOOKMARK_OUTLINE_ROUNDED,
+                action=(
+                    secondary_button("Clear Filter", on_click=self._on_clear_search)
+                    if has_search
+                    else primary_button("Add First Keyword", icon=ft.Icons.ADD_ROUNDED, on_click=self._focus_input)
+                ),
                 height=180,
             )
             return
@@ -202,6 +208,8 @@ class KeywordManagerPage:
         rows: list[ft.DataRow] = []
         for kw in items:
             kid = int(kw["id"])
+            orig = str(kw.get("original_keyword", ""))
+            norm = str(kw.get("normalized_keyword", ""))
             sched_txt = (
                 f"Every {kw['schedule_interval_minutes']}m"
                 if kw.get("schedule_enabled") and kw.get("schedule_interval_minutes")
@@ -212,17 +220,34 @@ class KeywordManagerPage:
                 active_color=COLOR_SUCCESS,
                 on_change=lambda e, kw_id=kid: self._trigger_toggle_enabled(kw_id, bool(e.control.value)),
             )
+            kw_cell_controls: list[ft.Control] = [ft.Text(orig, size=12.5, weight=ft.FontWeight.W_600)]
+            if norm and norm != orig:
+                kw_cell_controls.append(ft.Text(f"Normalized: {norm}", size=10.5, color=TEXT_MUTED))
+
             rows.append(
                 ft.DataRow(
                     cells=[
-                        ft.DataCell(ft.Text(str(kw.get("original_keyword", "")), weight=ft.FontWeight.W_600)),
-                        ft.DataCell(mono_text(str(kw.get("normalized_keyword", "")), size=11, color=TEXT_SECONDARY)),
-                        ft.DataCell(build_tag_chip(str(kw.get("match_mode", "partial")), ACCENT_PRIMARY_LIGHT, mono=True)),
+                        ft.DataCell(
+                            ft.Column(
+                                spacing=2,
+                                alignment=ft.MainAxisAlignment.CENTER,
+                                controls=kw_cell_controls,
+                            )
+                        ),
+                        ft.DataCell(build_tag_chip(str(kw.get("match_mode", "partial")), ACCENT_PRIMARY_LIGHT)),
                         ft.DataCell(enabled_sw),
                         ft.DataCell(build_tag_chip(sched_txt, ACCENT_CYAN if kw.get("schedule_enabled") else TEXT_MUTED)),
                         ft.DataCell(ft.Text(format_int(kw.get("linked_listings_count", kw.get("saved_count", 0))))),
-                        ft.DataCell(build_status_badge(str(kw.get("last_status") or "idle"))),
-                        ft.DataCell(ft.Text(format_timestamp(kw.get("last_success_at"), "Never"), size=11, color=TEXT_SECONDARY)),
+                        ft.DataCell(
+                            ft.Column(
+                                spacing=2,
+                                alignment=ft.MainAxisAlignment.CENTER,
+                                controls=[
+                                    build_status_badge(str(kw.get("last_status") or "idle")),
+                                    ft.Text(format_timestamp(kw.get("last_success_at"), "Never run"), size=10.5, color=TEXT_MUTED),
+                                ],
+                            )
+                        ),
                         ft.DataCell(
                             ft.Row(
                                 spacing=4,
@@ -240,32 +265,47 @@ class KeywordManagerPage:
         self.table.rows = rows
         self.table_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.table])
 
+    def _focus_input(self, _e: ft.ControlEvent) -> None:
+        if self.page and hasattr(self.kw_input, "focus"):
+            self.page.run_task(self.kw_input.focus)  # type: ignore[arg-type]
+
+    async def _on_clear_search(self, _e: ft.ControlEvent) -> None:
+        self.search_field.value = ""
+        await self.refresh()
+
     def _trigger_toggle_enabled(self, keyword_id: int, enabled: bool) -> None:
         if self.page is None:
             return
+
         async def _do() -> None:
             try:
                 await self.api.update_keyword(keyword_id, {"is_enabled": enabled})
-                show_toast(self.page, f"Keyword {'enabled' if enabled else 'disabled'}.")
+                show_toast(self.page, f"Keyword {'enabled' if enabled else 'paused'}.")
                 await self.refresh()
             except ApiClientError as exc:
                 show_toast(self.page, str(exc), is_error=True)
+
         self.page.run_task(_do)
 
     def _trigger_run_now(self, keyword_id: int) -> None:
         if self.page is None:
             return
+
         async def _do() -> None:
             try:
                 res = await self.api.start_crawler(
                     {"keyword_ids": [keyword_id], "all_enabled_sources": True}
                 )
-                self.state.selected_job_id = res.get("job_id")
-                show_toast(self.page, f"Started collection job {res.get('job_id')}")
-                if self.state.on_navigate:
-                    self.state.on_navigate(4)
+                job_id = res.get("job_id")
+                self.state.selected_job_id = job_id
+                show_toast(self.page, f"Search started ({job_id})")
+                if self.on_job_started is not None:
+                    self.on_job_started(job_id)
+                else:
+                    self.state.navigate_to(TAB_COLLECT, COLLECT_LIVE)
             except ApiClientError as exc:
                 show_toast(self.page, str(exc), is_error=True)
+
         self.page.run_task(_do)
 
     def _open_edit_dialog(self, item: dict[str, Any]) -> None:
@@ -278,12 +318,12 @@ class KeywordManagerPage:
             options=[
                 ft.dropdown.Option("partial", "Partial Match"),
                 ft.dropdown.Option("exact", "Exact Phrase"),
-                ft.dropdown.Option("multi_token", "Multi-Token"),
+                ft.dropdown.Option("multi_token", "All Words"),
             ],
         )
-        sched_sw = ft.Switch(label="Enable Recurring Collection", value=bool(item.get("schedule_enabled", False)))
+        sched_sw = ft.Switch(label="Repeat automatically on schedule", value=bool(item.get("schedule_enabled", False)))
         interval_field = styled_text_field(
-            "Interval (minutes, >=10)",
+            "Repeat Every (minutes, min 10)",
             value=str(item.get("schedule_interval_minutes") or 60),
         )
         cities_field = styled_text_field(
@@ -317,7 +357,7 @@ class KeywordManagerPage:
             modal=True,
             bgcolor=BG_SURFACE,
             shape=ft.RoundedRectangleBorder(radius=RADIUS_XL),
-            title=ft.Text(f"Edit Keyword #{item['id']}", size=16, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
+            title=ft.Text(f"Edit Keyword: {item.get('original_keyword')}", size=16, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
             content=ft.Container(
                 width=460,
                 content=ft.Column(
@@ -337,15 +377,15 @@ class KeywordManagerPage:
         async def _delete() -> None:
             try:
                 await self.api.delete_keyword(int(item["id"]))
-                show_toast(self.page, f"Deleted keyword '{item.get('original_keyword')}'.")
+                show_toast(self.page, f"Removed keyword '{item.get('original_keyword')}'.")
                 await self.refresh()
             except ApiClientError as exc:
                 show_toast(self.page, str(exc), is_error=True)
 
         open_confirm_dialog(
             self.page,
-            title="Delete Keyword",
-            message=f"Delete keyword '{item.get('original_keyword')}'? Existing collected listings will be preserved.",
+            title="Delete Saved Keyword?",
+            message=f"Delete '{item.get('original_keyword')}'? Ads already collected will stay in Listings.",
             confirm_label="Delete",
             is_destructive=True,
             on_confirm=_delete,
@@ -360,7 +400,7 @@ class KeywordManagerPage:
             await self.api.create_keyword(self.build_create_payload())
             self.kw_input.value = ""
             self.interval_input.value = ""
-            show_toast(self.page, "Keyword created.")
+            show_toast(self.page, "Keyword saved.")
             await self.refresh()
         except ApiClientError as exc:
             show_toast(self.page, str(exc), is_error=True)
@@ -375,7 +415,9 @@ class KeywordManagerPage:
             self.apply_keywords(items)
         except ApiClientError as exc:
             self.error_slot.visible = True
-            self.error_slot.content = build_error_state("Failed to load keywords", str(exc), on_retry=self._on_refresh)
+            self.error_slot.content = build_error_state(
+                "Could not load saved keywords", str(exc), on_retry=self._on_refresh
+            )
         finally:
             self.loading_indicator.visible = False
             if self.page:
