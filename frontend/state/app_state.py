@@ -20,6 +20,13 @@ class AppState:
     selected_job_id: Optional[str] = None
     export_dir: str = field(default_factory=lambda: os.getenv("EXPORT_DIR", "./exports"))
 
+    # Connected Divar account session summary (non-sensitive)
+    divar_authenticated: bool = False
+    divar_phone_masked: Optional[str] = None
+    divar_quota_used: int = 0
+    divar_quota_limit: int = 25
+    divar_quota_remaining: int = 25
+
     on_navigate: Optional[Callable[[int], None]] = None
     on_status_change: Optional[Callable[[], None]] = None
     on_open_listing: Optional[Callable[[int], None]] = None

@@ -1,4 +1,4 @@
-"""Independent 12-screen Flet Desktop Studio entrypoint for DivarScope Universal Crawler."""
+"""Independent 13-screen Flet Desktop Studio entrypoint for DivarScope Universal Crawler."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from frontend.pages.crawler_monitor import CrawlerMonitorPage
 from frontend.pages.create_job import CreateJobPage
 from frontend.pages.dashboard import DashboardPage
 from frontend.pages.data_quality import DataQualityPage
+from frontend.pages.divar_account import DivarAccountPage
 from frontend.pages.export_center import ExportCenterPage
 from frontend.pages.historical_changes import HistoricalChangesPage
 from frontend.pages.keyword_manager import KeywordManagerPage
@@ -25,7 +26,7 @@ from frontend.theme.tokens import BG_PRIMARY, build_app_theme
 
 
 def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.Row, list]:
-    """Build the full 12-screen navigation shell (testable with page=None)."""
+    """Build the full 13-screen navigation shell (testable with page=None)."""
     client = api or ApiClient()
     state = AppState()
 
@@ -34,7 +35,7 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
         export_page: ExportCenterPage = pages[10]  # type: ignore[assignment]
         export_page.output_dir_field.value = state.export_dir
 
-    # Ordered to match NAV_ITEMS indices (0..11)
+    # Ordered to match NAV_ITEMS indices (0..12)
     pages = [
         DashboardPage(client, state),             # 0: Dashboard
         StatisticsAnalyticsPage(client, state),   # 1: Statistics & Analytics
@@ -47,7 +48,8 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
         HistoricalChangesPage(client, state),     # 8: Historical Changes
         DataQualityPage(client, state),           # 9: Data Quality
         ExportCenterPage(client, state),          # 10: Export Center
-        SettingsPage(client, state, on_settings_saved=_on_settings_saved),  # 11: Settings
+        DivarAccountPage(client, state),          # 11: Divar Account & Contacts
+        SettingsPage(client, state, on_settings_saved=_on_settings_saved),  # 12: Settings
     ]
     for p in pages:
         p.page = page
@@ -74,6 +76,15 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
             health = await client.health()
             state.backend_online = True
             state.active_worker_state = str(health.get("worker_state", "idle"))
+            try:
+                auth_status = await client.get_divar_auth_status()
+                state.divar_authenticated = bool(auth_status.get("authenticated", False))
+                state.divar_phone_masked = auth_status.get("phone_masked")
+                state.divar_quota_used = int(auth_status.get("daily_fetches_used", 0) or 0)
+                state.divar_quota_limit = int(auth_status.get("daily_quota_limit", 25) or 25)
+                state.divar_quota_remaining = int(auth_status.get("daily_quota_remaining", 25) or 0)
+            except ApiClientError:
+                pass
         except ApiClientError:
             state.backend_online = False
         _sync_shell_status()
@@ -95,6 +106,7 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
     def _sync_shell_status() -> None:
         sidebar.set_backend_status(state.backend_online)
         sidebar.set_worker_state(state.active_worker_state)
+        sidebar.set_divar_authenticated(state.divar_authenticated)
 
         if state.backend_online is False:
             offline_banner_host.visible = True
@@ -107,7 +119,7 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
                     spacing=8,
                     tight=True,
                     controls=[
-                        secondary_button("Settings", icon=ft.Icons.SETTINGS_OUTLINED, on_click=lambda _e: switch_tab(11)),
+                        secondary_button("Settings", icon=ft.Icons.SETTINGS_OUTLINED, on_click=lambda _e: switch_tab(12)),
                         secondary_button("Retry", icon=ft.Icons.REFRESH_ROUNDED, on_click=_trigger_health_retry),
                     ],
                 ),
@@ -129,6 +141,10 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
             monitor_page.start_polling()
         else:
             monitor_page.stop_polling()
+
+        account_page: DivarAccountPage = pages[11]  # type: ignore[assignment]
+        if idx != 11:
+            account_page.stop_polling()
 
         if page is not None:
             page.run_task(pages[idx].refresh)

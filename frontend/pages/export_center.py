@@ -94,6 +94,7 @@ class ExportCenterPage:
 
         self.include_history_cb = styled_checkbox("Include Historical Snapshots (Complete tier)", value=False, disabled=True)
         self.flatten_attrs_cb = styled_checkbox("Flatten Dynamic Attributes into Columns (attr_*)", value=False)
+        self.include_contacts_cb = styled_checkbox("Include Seller Contact Phones (Opt-In)", value=False)
 
         self.preview_summary = ft.Text("Click 'Preview Export' to inspect record counts, columns, missingness, and estimated size.", size=13, color=TEXT_SECONDARY)
         self.columns_wrap = ft.Row(wrap=True, spacing=6, run_spacing=6)
@@ -140,7 +141,7 @@ class ExportCenterPage:
                             self.job_id_field,
                         ],
                     ),
-                    ft.Row(spacing=20, wrap=True, controls=[self.include_history_cb, self.flatten_attrs_cb]),
+                    ft.Row(spacing=20, wrap=True, controls=[self.include_history_cb, self.flatten_attrs_cb, self.include_contacts_cb]),
                 ],
             ),
         )
@@ -188,6 +189,7 @@ class ExportCenterPage:
             "max_price": int(self.max_price_field.value.strip()) if (self.max_price_field.value or "").strip().isdigit() else None,
             "include_history": bool(self.include_history_cb.value),
             "flatten_attributes": bool(self.flatten_attrs_cb.value),
+            "include_contacts": bool(self.include_contacts_cb.value),
         }
 
     def apply_preview(self, preview: dict[str, Any]) -> None:
@@ -236,6 +238,7 @@ class ExportCenterPage:
                 "max_price": payload["max_price"],
                 "include_history": "true" if payload["include_history"] else "false",
                 "flatten_attributes": "true" if payload["flatten_attributes"] else "false",
+                "include_contacts": "true" if payload["include_contacts"] else "false",
             }
             preview = await self.api.preview_export(**params)
             self.error_slot.visible = False

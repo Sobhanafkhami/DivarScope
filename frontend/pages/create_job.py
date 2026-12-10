@@ -87,6 +87,32 @@ class CreateJobPage:
             col={"xs": 6, "md": 2},
         )
 
+        # Optional Opt-In Divar Seller Phone Collection Controls
+        self.collect_phones_cb = styled_checkbox(
+            "Collect Seller Phone Numbers during crawl (Divar Only · Opt-In)",
+            value=False,
+            on_change=self._on_collect_phones_toggle,
+        )
+        self.max_contacts_field = styled_text_field(
+            "Max Phone Lookups / Job (1–25)",
+            value="10",
+            helper="Hard cap: 25 per job",
+            col={"xs": 6, "md": 4},
+        )
+        self.contact_delay_field = styled_text_field(
+            "Contact Lookup Delay (sec)",
+            value="5.0",
+            helper="Min 4.0s polite floor",
+            col={"xs": 6, "md": 4},
+        )
+        self.max_contacts_field.disabled = True
+        self.contact_delay_field.disabled = True
+        self.divar_auth_hint = ft.Text(
+            "Requires a connected Divar account (Divar Account tab).",
+            size=12,
+            color=TEXT_MUTED,
+        )
+
         self.launch_btn = primary_button(
             "Start Collection Job",
             icon=ft.Icons.ROCKET_LAUNCH_ROUNDED,
@@ -155,12 +181,41 @@ class CreateJobPage:
             ),
         )
 
+        contacts_card = build_section_card(
+            title="4. Optional: Divar Seller Phone Collection",
+            subtitle="Strictly opt-in, rate-limited (>=4s), count-capped (<=25/job), and halts immediately on 401/403/429 or CAPTCHA",
+            header_right=secondary_button(
+                "Divar Account",
+                icon=ft.Icons.ACCOUNT_CIRCLE_OUTLINED,
+                on_click=lambda _e: self.state.on_navigate(11) if self.state.on_navigate else None,
+            ),
+            content=ft.Column(
+                spacing=10,
+                controls=[
+                    self.collect_phones_cb,
+                    self.divar_auth_hint,
+                    ft.ResponsiveRow(
+                        spacing=12,
+                        run_spacing=10,
+                        controls=[self.max_contacts_field, self.contact_delay_field],
+                    ),
+                ],
+            ),
+        )
+
         return ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO,
             spacing=18,
-            controls=[header, self.error_slot, info_banner, kw_card, src_card, opts_card],
+            controls=[header, self.error_slot, info_banner, kw_card, src_card, opts_card, contacts_card],
         )
+
+    def _on_collect_phones_toggle(self, _e: ft.ControlEvent | None = None) -> None:
+        enabled = bool(self.collect_phones_cb.value)
+        self.max_contacts_field.disabled = not enabled
+        self.contact_delay_field.disabled = not enabled
+        if self.page:
+            self.page.update()
 
     def _on_all_sources_toggle(self, _e: ft.ControlEvent | None = None) -> None:
         disabled = bool(self.all_sources_cb.value)
@@ -244,6 +299,24 @@ class CreateJobPage:
             self.delay_field.error = "Min 2.5s"
             ok = False
 
+        self.max_contacts_field.error = None
+        self.contact_delay_field.error = None
+        if self.collect_phones_cb.value:
+            try:
+                mc = int((self.max_contacts_field.value or "").strip())
+                if not (1 <= mc <= 25):
+                    raise ValueError
+            except ValueError:
+                self.max_contacts_field.error = "1–25"
+                ok = False
+            try:
+                cd = float((self.contact_delay_field.value or "").strip())
+                if not (4.0 <= cd <= 120.0):
+                    raise ValueError
+            except ValueError:
+                self.contact_delay_field.error = "4.0–120.0s"
+                ok = False
+
         return ok
 
     def build_start_payload(self) -> dict[str, Any]:
@@ -252,6 +325,7 @@ class CreateJobPage:
             [] if all_enabled else [code for code, cb in self.source_checks.items() if cb.value]
         )
         cities = [c.strip() for c in (self.cities_field.value or "").split(",") if c.strip()]
+        collect_phones = bool(self.collect_phones_cb.value)
         return {
             "name": (self.job_name_field.value or "").strip() or None,
             "keywords": self._parse_inline_keywords(),
@@ -264,6 +338,9 @@ class CreateJobPage:
             "limit_per_keyword": int((self.limit_field.value or "30").strip()),
             "request_delay_sec": float((self.delay_field.value or "3.5").strip()),
             "concurrency": 1,
+            "collect_phone_numbers": collect_phones,
+            "max_contact_fetches": int((self.max_contacts_field.value or "10").strip()) if collect_phones else 10,
+            "contact_delay_sec": float((self.contact_delay_field.value or "5.0").strip()) if collect_phones else 5.0,
         }
 
     async def _on_launch(self, _e: ft.ControlEvent) -> None:
@@ -287,6 +364,19 @@ class CreateJobPage:
         try:
             sources = await self.api.list_sources()
             keywords = await self.api.list_keywords(enabled_only=True)
+            try:
+                auth = await self.api.get_divar_auth_status()
+                if auth.get("authenticated"):
+                    self.divar_auth_hint.value = (
+                        f"Divar connected ({auth.get('phone_masked') or 'session'}) · "
+                        f"{auth.get('daily_quota_remaining', 0)}/{auth.get('daily_quota_limit', 25)} daily phone lookups remaining."
+                    )
+                else:
+                    self.divar_auth_hint.value = (
+                        "Divar account not connected — sign in via the Divar Account tab before enabling phone collection."
+                    )
+            except ApiClientError:
+                pass
             self.error_slot.visible = False
             self.apply_options(sources, keywords)
         except ApiClientError as exc:

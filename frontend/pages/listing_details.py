@@ -51,6 +51,12 @@ class ListingDetailsPage:
             "Listing ID", hint_text="Enter numeric ID", width=160, on_submit=self._on_load_by_id
         )
         self.load_btn = secondary_button("Load", icon=ft.Icons.SEARCH_ROUNDED, on_click=self._on_load_by_id)
+        self.fetch_phone_btn = secondary_button(
+            "Fetch Seller Phone",
+            icon=ft.Icons.PHONE_IN_TALK_OUTLINED,
+            disabled=True,
+            on_click=self._on_fetch_contact,
+        )
         self.history_btn = primary_button(
             "View History",
             icon=ft.Icons.HISTORY_ROUNDED,
@@ -70,6 +76,7 @@ class ListingDetailsPage:
                 self.loading_indicator,
                 self.listing_id_field,
                 self.load_btn,
+                self.fetch_phone_btn,
                 self.history_btn,
             ],
         )
@@ -84,6 +91,7 @@ class ListingDetailsPage:
     def apply_detail(self, item: dict[str, Any] | None) -> None:
         if not item:
             self.history_btn.disabled = True
+            self.fetch_phone_btn.disabled = True
             self.body_host.content = build_empty_state(
                 title="No listing selected",
                 description="Click 'Inspect' on any row in Listings Explorer or enter a Listing ID above.",
@@ -96,6 +104,7 @@ class ListingDetailsPage:
         self.state.selected_listing_id = lid
         self.listing_id_field.value = str(lid)
         self.history_btn.disabled = False
+        self.fetch_phone_btn.disabled = (str(item.get("source_code", "")).lower() != "divar")
 
         price_str = format_price(
             item.get("price_amount"),
@@ -130,6 +139,28 @@ class ListingDetailsPage:
                             ft.Text(f"Quality Score: {item.get('quality_score', 1.0):.2f}", size=12, color=TEXT_PRIMARY),
                             ft.Text(f"Observations: {item.get('observation_count', 1)}", size=12, color=TEXT_SECONDARY),
                             ft.Text(f"Snapshots: {item.get('snapshots_count', 1)}", size=12, color=ACCENT_CYAN),
+                        ],
+                    ),
+                    ft.Row(
+                        spacing=20,
+                        wrap=True,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Text("Seller Phone:", size=12, color=TEXT_SECONDARY, weight=ft.FontWeight.W_600),
+                            (
+                                mono_text(str(item.get("contact_phone")), size=13, color=COLOR_SUCCESS, selectable=True, weight=ft.FontWeight.BOLD)
+                                if item.get("contact_phone")
+                                else ft.Text(
+                                    f"Not fetched ({item.get('contact_status') or 'click Fetch Seller Phone'})",
+                                    size=12,
+                                    color=TEXT_MUTED,
+                                )
+                            ),
+                            *(
+                                [ft.Text(f"Checked: {format_timestamp(item.get('contact_fetched_at'))}", size=11, color=TEXT_MUTED)]
+                                if item.get("contact_fetched_at")
+                                else []
+                            ),
                         ],
                     ),
                     ft.Row(
@@ -245,6 +276,29 @@ class ListingDetailsPage:
     def _on_open_history(self, _e: ft.ControlEvent) -> None:
         if self.state.selected_listing_id and self.state.on_open_history:
             self.state.on_open_history(self.state.selected_listing_id)
+
+    async def _on_fetch_contact(self, _e: ft.ControlEvent) -> None:
+        lid = self.state.selected_listing_id
+        if lid is None:
+            return
+        self.fetch_phone_btn.disabled = True
+        self.loading_indicator.visible = True
+        if self.page:
+            self.page.update()
+        try:
+            res = await self.api.fetch_listing_contact(lid)
+            phone = res.get("contact_phone")
+            msg = res.get("message") or (f"Phone: {phone}" if phone else f"Status: {res.get('contact_status')}")
+            show_toast(self.page, msg, is_error=not res.get("ok"))
+            detail = await self.api.get_listing_detail(lid)
+            self.apply_detail(detail)
+        except ApiClientError as exc:
+            show_toast(self.page, str(exc), is_error=True)
+        finally:
+            self.loading_indicator.visible = False
+            self.fetch_phone_btn.disabled = False
+            if self.page:
+                self.page.update()
 
     async def _on_load_by_id(self, _e: ft.ControlEvent) -> None:
         raw = (self.listing_id_field.value or "").strip()

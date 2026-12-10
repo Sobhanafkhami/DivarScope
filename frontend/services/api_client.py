@@ -165,6 +165,78 @@ class ApiClient:
     async def list_recent_changes(self, limit: int = 50) -> list[dict[str, Any]]:
         return await self._request("GET", "/api/v1/listings/changes/recent", params={"limit": limit})
 
+    async def fetch_listing_contact(
+        self, listing_id: int, *, force_refresh: bool = False
+    ) -> dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/api/v1/listings/{listing_id}/fetch-contact",
+            params={"force_refresh": "true" if force_refresh else "false"},
+        )
+
+    # Divar Account Auth & Bounded Contact Lookup Queue
+    async def get_divar_auth_status(self) -> dict[str, Any]:
+        return await self._request("GET", "/api/v1/divar-auth/status")
+
+    async def request_divar_otp(self, phone: str, *, method: str = "SMS") -> dict[str, Any]:
+        return await self._request(
+            "POST",
+            "/api/v1/divar-auth/otp/request",
+            json_body={"phone": phone, "method": method},
+        )
+
+    async def resend_divar_otp(self, *, method: str = "SMS") -> dict[str, Any]:
+        return await self._request(
+            "POST",
+            "/api/v1/divar-auth/otp/resend",
+            json_body={"method": method},
+        )
+
+    async def confirm_divar_otp(
+        self, phone: str, code: str, *, method: str = "SMS"
+    ) -> dict[str, Any]:
+        return await self._request(
+            "POST",
+            "/api/v1/divar-auth/otp/confirm",
+            json_body={"phone": phone, "code": code, "method": method},
+        )
+
+    async def import_divar_token(
+        self, token_input: str, *, phone_hint: Optional[str] = None
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"token_input": token_input}
+        if phone_hint:
+            body["phone_hint"] = phone_hint
+        return await self._request("POST", "/api/v1/divar-auth/token", json_body=body)
+
+    async def update_divar_auth_settings(self, *, daily_quota_limit: int) -> dict[str, Any]:
+        return await self._request(
+            "PATCH",
+            "/api/v1/divar-auth/settings",
+            json_body={"daily_quota_limit": daily_quota_limit},
+        )
+
+    async def logout_divar(self) -> dict[str, Any]:
+        return await self._request("POST", "/api/v1/divar-auth/logout")
+
+    async def preview_contact_queue(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/api/v1/divar-auth/queue/preview", json_body=payload)
+
+    async def start_contact_queue(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._request("POST", "/api/v1/divar-auth/queue/start", json_body=payload)
+
+    async def pause_contact_queue(self) -> dict[str, Any]:
+        return await self._request("POST", "/api/v1/divar-auth/queue/pause")
+
+    async def resume_contact_queue(self) -> dict[str, Any]:
+        return await self._request("POST", "/api/v1/divar-auth/queue/resume")
+
+    async def stop_contact_queue(self) -> dict[str, Any]:
+        return await self._request("POST", "/api/v1/divar-auth/queue/stop")
+
+    async def get_contact_queue_status(self) -> dict[str, Any]:
+        return await self._request("GET", "/api/v1/divar-auth/queue/status")
+
     # Statistics & Data Quality
     async def get_statistics(self) -> dict[str, Any]:
         return await self._request("GET", "/api/v1/statistics")

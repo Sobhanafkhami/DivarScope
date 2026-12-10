@@ -1,4 +1,4 @@
-"""Collapsible 12-screen desktop navigation sidebar with live API health footer."""
+"""Collapsible 13-screen desktop navigation sidebar with live API health & Divar account indicator."""
 
 from __future__ import annotations
 
@@ -48,12 +48,13 @@ NAV_ITEMS: tuple[NavItemSpec, ...] = (
     NavItemSpec(8, "EXPLORE & DATA", "Historical Changes", ft.Icons.HISTORY_OUTLINED, ft.Icons.HISTORY_ROUNDED),
     NavItemSpec(9, "EXPLORE & DATA", "Data Quality", ft.Icons.FACT_CHECK_OUTLINED, ft.Icons.FACT_CHECK_ROUNDED),
     NavItemSpec(10, "EXPLORE & DATA", "Export Center", ft.Icons.DOWNLOAD_OUTLINED, ft.Icons.DOWNLOAD_ROUNDED),
-    NavItemSpec(11, "SYSTEM", "Settings", ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_ROUNDED),
+    NavItemSpec(11, "ACCOUNT", "Divar Account", ft.Icons.ACCOUNT_CIRCLE_OUTLINED, ft.Icons.ACCOUNT_CIRCLE_ROUNDED),
+    NavItemSpec(12, "SYSTEM", "Settings", ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_ROUNDED),
 )
 
 
 class NavigationSidebar:
-    """Collapsible desktop navigation rail grouping all 12 screens."""
+    """Collapsible desktop navigation rail grouping all 13 screens."""
 
     EXPANDED_WIDTH = 244
     COLLAPSED_WIDTH = 72
@@ -74,6 +75,7 @@ class NavigationSidebar:
         self.collapsed: bool = False
         self.backend_online: bool | None = None
         self.worker_state: str = "idle"
+        self.divar_authenticated: bool = False
 
         self._nav_host = ft.Column(spacing=3, expand=True, scroll=ft.ScrollMode.AUTO)
         self._header_host = ft.Container()
@@ -118,6 +120,12 @@ class NavigationSidebar:
         self.worker_state = (worker_state or "idle").lower()
         self._rebuild_nav_items()
         self._rebuild_footer()
+
+    def set_divar_authenticated(self, authenticated: bool) -> None:
+        if self.divar_authenticated == bool(authenticated):
+            return
+        self.divar_authenticated = bool(authenticated)
+        self._rebuild_nav_items()
 
     def set_backend_host(self, backend_url: str) -> None:
         self.backend_host = (backend_url or "").replace("http://", "").replace("https://", "").rstrip("/")
@@ -187,19 +195,27 @@ class NavigationSidebar:
     def _build_nav_tile(self, spec: NavItemSpec) -> ft.Container:
         selected = spec.index == self.active_index
         is_live_active = spec.index == 4 and self.worker_state in {"running", "paused"}
+        is_account_connected = spec.index == 11 and self.divar_authenticated
         icon_color = ACCENT_PRIMARY_LIGHT if selected else TEXT_SECONDARY
         icon_name = spec.selected_icon if selected else spec.icon
 
-        live_dot = (
-            ft.Container(
+        if is_live_active:
+            live_dot: ft.Control | None = ft.Container(
                 width=7,
                 height=7,
                 border_radius=ft.BorderRadius.all(RADIUS_PILL),
                 bgcolor=ACCENT_CYAN if self.worker_state == "running" else COLOR_WARNING,
             )
-            if is_live_active
-            else None
-        )
+        elif is_account_connected:
+            live_dot = ft.Container(
+                width=7,
+                height=7,
+                border_radius=ft.BorderRadius.all(RADIUS_PILL),
+                bgcolor=COLOR_SUCCESS,
+                tooltip="Divar account connected",
+            )
+        else:
+            live_dot = None
 
         if self.collapsed:
             tile_content: ft.Control = ft.Stack(

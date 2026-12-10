@@ -104,6 +104,7 @@ class ListingsExplorerPage:
                 ft.DataColumn(ft.Text("Category")),
                 ft.DataColumn(ft.Text("Location")),
                 ft.DataColumn(ft.Text("Price")),
+                ft.DataColumn(ft.Text("Phone")),
                 ft.DataColumn(ft.Text("Keywords")),
                 ft.DataColumn(ft.Text("Attrs"), numeric=True),
                 ft.DataColumn(ft.Text("Status")),
@@ -251,6 +252,15 @@ class ListingsExplorerPage:
             if len(kws) > 2:
                 kw_chips.append(build_tag_chip(f"+{len(kws) - 2}", TEXT_MUTED))
 
+            phone = item.get("contact_phone")
+            c_status = item.get("contact_status")
+            if phone:
+                phone_cell: ft.Control = build_tag_chip(str(phone), ACCENT_CYAN, mono=True)
+            elif c_status:
+                phone_cell = ft.Text(str(c_status), size=11, color=TEXT_MUTED)
+            else:
+                phone_cell = ft.Text("—", size=11, color=TEXT_MUTED)
+
             rows.append(
                 ft.DataRow(
                     cells=[
@@ -259,6 +269,7 @@ class ListingsExplorerPage:
                         ft.DataCell(ft.Text(cat_txt[:26] + ("…" if len(cat_txt) > 26 else ""), size=11, color=TEXT_SECONDARY, tooltip=cat_txt)),
                         ft.DataCell(ft.Text(loc_txt[:24], size=11, color=TEXT_SECONDARY)),
                         ft.DataCell(ft.Text(price_txt, size=12, weight=ft.FontWeight.W_600)),
+                        ft.DataCell(phone_cell),
                         ft.DataCell(ft.Row(spacing=4, tight=True, controls=kw_chips or [ft.Text("—", color=TEXT_MUTED)])),
                         ft.DataCell(ft.Text(format_int(item.get("attributes_count", 0)), size=12)),
                         ft.DataCell(build_status_badge(str(item.get("status", "active")))),

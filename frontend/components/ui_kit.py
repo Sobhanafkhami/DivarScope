@@ -321,6 +321,7 @@ def styled_text_field(
     on_submit: Callable | None = None,
     on_change: Callable | None = None,
     read_only: bool = False,
+    keyboard_type: ft.KeyboardType | None = None,
 ) -> ft.TextField:
     kwargs: dict[str, Any] = {
         "label": label,
@@ -336,6 +337,7 @@ def styled_text_field(
         "on_submit": on_submit,
         "on_change": on_change,
         "read_only": read_only,
+        "keyboard_type": keyboard_type,
         "dense": True,
         "filled": True,
         "fill_color": BG_INPUT,
