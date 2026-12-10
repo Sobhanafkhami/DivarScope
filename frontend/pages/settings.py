@@ -65,6 +65,10 @@ class SettingsPage:
             subtitle=f"Saved locally to {get_user_config_env_path()}",
             header_right=ft.Row(
                 spacing=8,
+                run_spacing=8,
+                wrap=True,
+                alignment=ft.MainAxisAlignment.END,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     self.health_status_holder,
                     secondary_button("Test Connection", icon=ft.Icons.WIFI_FIND_ROUNDED, on_click=self._on_test),

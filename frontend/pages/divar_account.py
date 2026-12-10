@@ -24,6 +24,7 @@ from frontend.components.ui_kit import (
     styled_checkbox,
     styled_dropdown,
     styled_text_field,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import AppState
@@ -125,7 +126,7 @@ class DivarAccountPage:
         self.token_phone_hint_field = styled_text_field(
             "Phone Label (Optional)",
             hint_text="09123456789",
-            width=240,
+            col={"xs": 12, "sm": 7},
         )
         self.import_token_btn = secondary_button(
             "Connect Token",
@@ -138,7 +139,7 @@ class DivarAccountPage:
             "Daily Lookup Cap (1–200)",
             value="25",
             helper="Max 200/day; resets at midnight Tehran time.",
-            width=220,
+            col={"xs": 12, "sm": 7},
             keyboard_type=ft.KeyboardType.NUMBER,
         )
         self.save_quota_btn = secondary_button("Save Cap", icon=ft.Icons.SAVE_OUTLINED, on_click=self._on_save_quota)
@@ -158,14 +159,14 @@ class DivarAccountPage:
             "Max Ads This Run (1–200)",
             value="10",
             keyboard_type=ft.KeyboardType.NUMBER,
-            col={"xs": 6, "md": 4},
+            col={"xs": 12, "sm": 6, "md": 4},
         )
         self.queue_delay_field = styled_text_field(
             "Delay Between Lookups (sec)",
             value="15.0",
             helper="Min 4.0s (recommended 12–20s)",
             keyboard_type=ft.KeyboardType.NUMBER,
-            col={"xs": 6, "md": 4},
+            col={"xs": 12, "sm": 6, "md": 4},
         )
         self.queue_skip_unavail_cb = styled_checkbox(
             "Skip ads marked chat-only, hidden, or unavailable",
@@ -332,20 +333,24 @@ class DivarAccountPage:
                 spacing=12,
                 controls=[
                     self.token_input_field,
-                    ft.Row(
-                        wrap=True,
+                    ft.ResponsiveRow(
                         spacing=10,
                         run_spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[self.token_phone_hint_field, self.import_token_btn],
+                        controls=[
+                            self.token_phone_hint_field,
+                            ft.Container(col={"xs": 12, "sm": 5}, content=self.import_token_btn),
+                        ],
                     ),
                     ft.Divider(height=1, color=BORDER_SUBTLE),
-                    ft.Row(
-                        wrap=True,
+                    ft.ResponsiveRow(
                         spacing=10,
                         run_spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[self.quota_limit_field, self.save_quota_btn],
+                        controls=[
+                            self.quota_limit_field,
+                            ft.Container(col={"xs": 12, "sm": 5}, content=self.save_quota_btn),
+                        ],
                     ),
                 ],
             ),
@@ -531,7 +536,7 @@ class DivarAccountPage:
             )
             for s in samples[:10]
         ]
-        self.preview_table_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.preview_table])
+        self.preview_table_host.content = wrap_responsive_table(self.preview_table, min_width=640)
         self.preview_table_host.visible = True
 
     def _on_queue_mode_change(self, _e: ft.ControlEvent | None = None) -> None:

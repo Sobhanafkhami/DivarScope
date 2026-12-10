@@ -18,6 +18,7 @@ from frontend.components.ui_kit import (
     ghost_button,
     secondary_button,
     styled_dropdown,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import TAB_LISTINGS, AppState
@@ -55,7 +56,7 @@ class DataQualityPage:
                 ft.dropdown.Option("missing_title", "Missing Title"),
                 ft.dropdown.Option("invalid_price", "Invalid Price"),
             ],
-            width=230,
+            width=210,
             on_select=self._on_refresh,
         )
         self.kpi_row = ft.ResponsiveRow(spacing=12, run_spacing=12)
@@ -86,24 +87,31 @@ class DataQualityPage:
         self.root = self._build()
 
     def _build(self) -> ft.Control:
-        toolbar = ft.Row(
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        toolbar = ft.ResponsiveRow(
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            wrap=True,
             spacing=12,
+            run_spacing=10,
             controls=[
                 ft.Text(
                     "See which ads are missing price, location, or category details — all ads are kept safely without dropping data.",
                     size=12.5,
                     color=TEXT_SECONDARY,
+                    col={"xs": 12, "lg": 7},
                 ),
-                ft.Row(
-                    spacing=8,
-                    controls=[
-                        self.loading_indicator,
-                        self.flag_dd,
-                        secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
-                    ],
+                ft.Container(
+                    col={"xs": 12, "lg": 5},
+                    content=ft.Row(
+                        wrap=True,
+                        spacing=8,
+                        run_spacing=8,
+                        alignment=ft.MainAxisAlignment.END,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            self.loading_indicator,
+                            self.flag_dd,
+                            secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+                        ],
+                    ),
                 ),
             ],
         )
@@ -258,7 +266,7 @@ class DataQualityPage:
                 )
             )
         self.table.rows = rows
-        self.table_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.table])
+        self.table_host.content = wrap_responsive_table(self.table, min_width=700)
 
     def _open_detail(self, listing_id: int) -> None:
         if self.state.on_open_listing:

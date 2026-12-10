@@ -15,6 +15,7 @@ from frontend.components.ui_kit import (
     build_tag_chip,
     mono_text,
     primary_button,
+    responsive_dialog_width,
     secondary_button,
     styled_text_field,
 )
@@ -57,21 +58,28 @@ class SourceManagementPage:
         self.root = self._build()
 
     def _build(self) -> ft.Control:
-        toolbar = ft.Row(
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        toolbar = ft.ResponsiveRow(
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=12,
+            run_spacing=8,
             controls=[
                 ft.Text(
                     "Enable or disable listing sites, check connectivity, and adjust safe request delays",
                     size=12.5,
                     color=TEXT_SECONDARY,
+                    col={"xs": 12, "md": 8},
                 ),
-                ft.Row(
-                    spacing=8,
-                    controls=[
-                        self.loading_indicator,
-                        secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
-                    ],
+                ft.Container(
+                    col={"xs": 12, "md": 4},
+                    content=ft.Row(
+                        wrap=True,
+                        spacing=8,
+                        alignment=ft.MainAxisAlignment.END,
+                        controls=[
+                            self.loading_indicator,
+                            secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+                        ],
+                    ),
                 ),
             ],
         )
@@ -134,8 +142,11 @@ class SourceManagementPage:
             )
 
             header_right = ft.Row(
-                spacing=10,
-                tight=True,
+                spacing=8,
+                run_spacing=8,
+                wrap=True,
+                alignment=ft.MainAxisAlignment.END,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     build_status_badge(str(src.get("health_status", "unknown"))),
                     enable_switch,
@@ -250,11 +261,12 @@ class SourceManagementPage:
 
         dlg = ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=BG_SURFACE,
             shape=ft.RoundedRectangleBorder(radius=RADIUS_XL),
             title=ft.Text(f"Configure {src.get('display_name')}", size=16, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
             content=ft.Container(
-                width=440,
+                width=responsive_dialog_width(self.page, preferred=440),
                 content=ft.Column(
                     tight=True,
                     spacing=12,

@@ -16,6 +16,7 @@ from frontend.components.ui_kit import (
     build_section_card,
     primary_button,
     secondary_button,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import COLLECT_NEW_SEARCH, TAB_COLLECT, AppState
@@ -72,21 +73,28 @@ class StatisticsAnalyticsPage:
         self.root = self._build()
 
     def _build(self) -> ft.Control:
-        toolbar = ft.Row(
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        toolbar = ft.ResponsiveRow(
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=12,
+            run_spacing=8,
             controls=[
                 ft.Text(
                     "Compare how each keyword and category is performing",
                     size=13,
                     color=TEXT_SECONDARY,
+                    col={"xs": 12, "md": 8},
                 ),
-                ft.Row(
-                    spacing=8,
-                    controls=[
-                        self.loading_indicator,
-                        secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
-                    ],
+                ft.Container(
+                    col={"xs": 12, "md": 4},
+                    content=ft.Row(
+                        wrap=True,
+                        spacing=8,
+                        alignment=ft.MainAxisAlignment.END,
+                        controls=[
+                            self.loading_indicator,
+                            secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+                        ],
+                    ),
                 ),
             ],
         )
@@ -107,7 +115,7 @@ class StatisticsAnalyticsPage:
     def apply_analytics(
         self, kw_stats: list[dict[str, Any]], cat_stats: list[dict[str, Any]]
     ) -> None:
-        col = {"xs": 12, "lg": 6}
+        col = {"xs": 12, "xl": 6}
         self.charts_row.controls = [
             build_bar_chart_card(
                 "Ads per Keyword",
@@ -153,7 +161,7 @@ class StatisticsAnalyticsPage:
                 )
                 for k in kw_stats
             ]
-            self.kw_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.kw_table])
+            self.kw_host.content = wrap_responsive_table(self.kw_table, min_width=680)
 
         if not cat_stats:
             self.cat_host.content = build_empty_state(
@@ -175,7 +183,7 @@ class StatisticsAnalyticsPage:
                 )
                 for c in cat_stats
             ]
-            self.cat_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.cat_table])
+            self.cat_host.content = wrap_responsive_table(self.cat_table, min_width=680)
 
     async def refresh(self) -> None:
         self.loading_indicator.visible = True
