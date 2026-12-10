@@ -1,0 +1,79 @@
+# Production Ubuntu Cloud Server Compose
+# PostgreSQL has ZERO exposed host ports and lives exclusively on the internal bridge network.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: divarscope_pg16_prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-divarscope_universal}
+      POSTGRES_USER: ${POSTGRES_USER:-divarscope}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production .env}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    networks:
+      - divarscope_internal
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-divarscope} -d ${POSTGRES_DB:-divarscope_universal}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    container_name: divarscope_api_prod
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_JSON: "true"
+      TZ: Asia/Tehran
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-divarscope_universal}
+      POSTGRES_USER: ${POSTGRES_USER:-divarscope}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production .env}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-divarscope}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-divarscope_universal}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-divarscope}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-divarscope_universal}
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      API_KEY: ${API_KEY:?API_KEY must be set in production .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["https://crawler.example.com"]}
+      SCHEDULER_ENABLED_ON_STARTUP: "true"
+      SCHEDULER_TICK_INTERVAL_SEC: ${SCHEDULER_TICK_INTERVAL_SEC:-30}
+      EXPORT_DIR: /app/exports
+    ports:
+      # Bind to localhost for Nginx/Caddy TLS reverse proxy on Ubuntu VPS
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - ./exports:/app/exports
+    networks:
+      - divarscope_internal
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  divarscope_internal:
+    driver: bridge
+    internal: false
+
+volumes:
+  pgdata_prod:

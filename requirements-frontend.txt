@@ -1,0 +1,6 @@
+# Standalone Flet desktop client dependencies (zero backend/crawler imports)
+flet>=1.1.0
+flet-desktop>=1.1.0
+flet-charts>=1.1.0
+httpx>=0.27.0
+python-dotenv>=1.0.1
