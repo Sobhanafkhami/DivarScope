@@ -1,0 +1,172 @@
+"""Screen 9: Statistics & Analytics — Keyword performance, category pricing & multi-source insights."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import flet as ft
+
+from frontend.components.charts import build_bar_chart_card
+from frontend.components.status_badge import build_status_badge
+from frontend.components.ui_kit import (
+    build_data_table,
+    build_empty_state,
+    build_error_state,
+    build_loading_indicator,
+    build_page_header,
+    build_section_card,
+    secondary_button,
+)
+from frontend.services.api_client import ApiClient, ApiClientError
+from frontend.state.app_state import AppState
+from frontend.theme.tokens import (
+    ACCENT_CYAN,
+    ACCENT_PRIMARY,
+    TEXT_SECONDARY,
+    format_int,
+    format_price,
+    format_timestamp,
+    show_toast,
+)
+
+
+class StatisticsAnalyticsPage:
+    """Detailed keyword-level and category-level analytics across all collected classified ads."""
+
+    def __init__(self, api: ApiClient, state: AppState) -> None:
+        self.api = api
+        self.state = state
+        self.page: ft.Page | None = None
+
+        self.charts_row = ft.ResponsiveRow(spacing=16, run_spacing=16)
+        self.kw_table = build_data_table(
+            columns=[
+                ft.DataColumn(ft.Text("Keyword")),
+                ft.DataColumn(ft.Text("Ads"), numeric=True),
+                ft.DataColumn(ft.Text("Discovered"), numeric=True),
+                ft.DataColumn(ft.Text("Avg Relevance"), numeric=True),
+                ft.DataColumn(ft.Text("Avg Price")),
+                ft.DataColumn(ft.Text("Last Status")),
+                ft.DataColumn(ft.Text("Last Success")),
+            ]
+        )
+        self.kw_host = ft.Container()
+
+        self.cat_table = build_data_table(
+            columns=[
+                ft.DataColumn(ft.Text("Category")),
+                ft.DataColumn(ft.Text("Subcategories"), numeric=True),
+                ft.DataColumn(ft.Text("Ads"), numeric=True),
+                ft.DataColumn(ft.Text("Avg Price")),
+                ft.DataColumn(ft.Text("Min Price")),
+                ft.DataColumn(ft.Text("Max Price")),
+            ]
+        )
+        self.cat_host = ft.Container()
+        self.loading_indicator = build_loading_indicator("Computing analytics...", visible=False)
+        self.error_slot = ft.Container(visible=False)
+        self.root = self._build()
+
+    def _build(self) -> ft.Control:
+        header = build_page_header(
+            title="Statistics & Analytics",
+            subtitle="Per-keyword yield, relevance scores, and dynamic category pricing summaries",
+            actions=[
+                self.loading_indicator,
+                secondary_button("Refresh", icon=ft.Icons.REFRESH_ROUNDED, on_click=self._on_refresh),
+            ],
+        )
+        self.apply_analytics([], [])
+        return ft.Column(
+            expand=True,
+            scroll=ft.ScrollMode.AUTO,
+            spacing=18,
+            controls=[
+                header,
+                self.error_slot,
+                self.charts_row,
+                build_section_card(title="Keyword Performance Breakdown", content=self.kw_host),
+                build_section_card(title="Category Distribution & Price Summary", content=self.cat_host),
+            ],
+        )
+
+    def apply_analytics(
+        self, kw_stats: list[dict[str, Any]], cat_stats: list[dict[str, Any]]
+    ) -> None:
+        col = {"xs": 12, "lg": 6}
+        self.charts_row.controls = [
+            build_bar_chart_card(
+                "Listings per Keyword",
+                [str(k["original_keyword"]) for k in kw_stats[:8]],
+                [int(k["listings_count"]) for k in kw_stats[:8]],
+                bar_color=ACCENT_PRIMARY,
+                subtitle="Deduplicated ads linked to each keyword",
+                col=col,
+            ),
+            build_bar_chart_card(
+                "Listings per Category",
+                [str(c["category"]) for c in cat_stats[:8]],
+                [int(c["listings_count"]) for c in cat_stats[:8]],
+                bar_color=ACCENT_CYAN,
+                subtitle="Automatically detected categories",
+                col=col,
+            ),
+        ]
+
+        if not kw_stats:
+            self.kw_host.content = build_empty_state("No keyword stats yet", "Run a keyword collection job first.", height=140)
+        else:
+            self.kw_table.rows = [
+                ft.DataRow(
+                    cells=[
+                        ft.DataCell(ft.Text(str(k.get("original_keyword", "")), weight=ft.FontWeight.W_600)),
+                        ft.DataCell(ft.Text(format_int(k.get("listings_count", 0)))),
+                        ft.DataCell(ft.Text(format_int(k.get("discovered_count", 0)))),
+                        ft.DataCell(ft.Text(f"{float(k.get('avg_relevance', 0.0)):.2f}")),
+                        ft.DataCell(ft.Text(format_price(k.get("avg_price")))),
+                        ft.DataCell(build_status_badge(str(k.get("last_status") or "idle"))),
+                        ft.DataCell(ft.Text(format_timestamp(k.get("last_success_at"), "Never"), size=11, color=TEXT_SECONDARY)),
+                    ]
+                )
+                for k in kw_stats
+            ]
+            self.kw_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.kw_table])
+
+        if not cat_stats:
+            self.cat_host.content = build_empty_state("No category stats yet", "Categories populate automatically from collected ads.", height=140)
+        else:
+            self.cat_table.rows = [
+                ft.DataRow(
+                    cells=[
+                        ft.DataCell(ft.Text(str(c.get("category", "")), weight=ft.FontWeight.W_600)),
+                        ft.DataCell(ft.Text(format_int(c.get("subcategories_count", 0)))),
+                        ft.DataCell(ft.Text(format_int(c.get("listings_count", 0)))),
+                        ft.DataCell(ft.Text(format_price(c.get("avg_price")))),
+                        ft.DataCell(ft.Text(format_price(c.get("min_price")))),
+                        ft.DataCell(ft.Text(format_price(c.get("max_price")))),
+                    ]
+                )
+                for c in cat_stats
+            ]
+            self.cat_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.cat_table])
+
+    async def refresh(self) -> None:
+        self.loading_indicator.visible = True
+        if self.page:
+            self.page.update()
+        try:
+            kw_stats = await self.api.get_keyword_statistics()
+            cat_stats = await self.api.get_category_statistics()
+            self.error_slot.visible = False
+            self.apply_analytics(kw_stats, cat_stats)
+        except ApiClientError as exc:
+            self.error_slot.visible = True
+            self.error_slot.content = build_error_state("Failed to load analytics", str(exc), on_retry=self._on_refresh)
+            show_toast(self.page, str(exc), is_error=True)
+        finally:
+            self.loading_indicator.visible = False
+            if self.page:
+                self.page.update()
+
+    async def _on_refresh(self, _e: ft.ControlEvent) -> None:
+        await self.refresh()
