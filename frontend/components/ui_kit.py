@@ -760,8 +760,7 @@ class CollapsibleSection:
             ft.Icons.EXPAND_LESS_ROUNDED if self.expanded else ft.Icons.EXPAND_MORE_ROUNDED
         )
         self._toggle_label.value = "Hide" if self.expanded else "Show"
-        if self.root.page is not None:
-            self.root.page.update()
+        _safe_update_control(self.root)
 
     def toggle(self, _e: ft.ControlEvent | None = None) -> None:
         self.set_expanded(not self.expanded)
@@ -887,8 +886,7 @@ class SegmentedTabView:
         self._rebuild_tabs()
         if trigger_callback and self.on_change is not None:
             self.on_change(idx)
-        if self.root.page is not None:
-            self.root.page.update()
+        _safe_update_control(self.root)
 
     def set_tab_badge(
         self, idx: int, *, dot_color: str | None = None, badge_text: str | None = None
@@ -898,6 +896,16 @@ class SegmentedTabView:
         self.tabs[idx].dot_color = dot_color
         self.tabs[idx].badge_text = badge_text
         self._rebuild_tabs()
+
+
+def _safe_update_control(ctrl: ft.Control) -> None:
+    """Safely update a control's page if it has already been mounted onto a Page."""
+    try:
+        pg = ctrl.page
+    except RuntimeError:
+        return
+    if pg is not None:
+        pg.update()
 
 
 def open_confirm_dialog(
