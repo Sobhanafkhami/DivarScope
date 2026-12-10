@@ -78,7 +78,7 @@ class DivarAccountPage:
             size=12,
             color=TEXT_SECONDARY,
         )
-        self.quota_summary_text = ft.Text("0 / 25 daily lookups used (25 remaining)", size=12, color=TEXT_PRIMARY, weight=ft.FontWeight.W_600)
+        self.quota_summary_text = ft.Text("0 / 200 daily lookups used (200 remaining)", size=12, color=TEXT_PRIMARY, weight=ft.FontWeight.W_600)
         self.quota_bar = ft.ProgressBar(value=0.0, height=7, color=ACCENT_CYAN, bgcolor=BG_INPUT, border_radius=4)
         self.total_fetches_text = ft.Text("Total lookups: 0", size=11, color=TEXT_MUTED)
         self.logout_btn = danger_button("Sign Out", icon=ft.Icons.LOGOUT_ROUNDED, on_click=self._confirm_logout, disabled=True)
@@ -137,7 +137,7 @@ class DivarAccountPage:
         # --- Daily Safety Quota Settings ---
         self.quota_limit_field = styled_text_field(
             "Daily Lookup Cap (1–200)",
-            value="25",
+            value="200",
             helper="Max 200/day; resets at midnight Tehran time.",
             col={"xs": 12, "sm": 7},
             keyboard_type=ft.KeyboardType.NUMBER,
@@ -423,7 +423,7 @@ class DivarAccountPage:
         auth = bool(data.get("authenticated", False))
         status_str = str(data.get("status") or "logged_out")
         used = int(data.get("daily_fetches_used", 0) or 0)
-        limit = max(1, int(data.get("daily_quota_limit", 25) or 25))
+        limit = max(1, int(data.get("daily_quota_limit", 200) or 200))
         rem = int(data.get("daily_quota_remaining", max(0, limit - used)) or 0)
 
         self.state.divar_authenticated = auth

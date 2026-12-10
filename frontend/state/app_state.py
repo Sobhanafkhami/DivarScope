@@ -50,8 +50,8 @@ class AppState:
     divar_authenticated: bool = False
     divar_phone_masked: Optional[str] = None
     divar_quota_used: int = 0
-    divar_quota_limit: int = 25
-    divar_quota_remaining: int = 25
+    divar_quota_limit: int = 200
+    divar_quota_remaining: int = 200
 
     on_navigate: Optional[Callable[..., None]] = None
     on_status_change: Optional[Callable[[], None]] = None

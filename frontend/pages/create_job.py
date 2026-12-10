@@ -586,7 +586,7 @@ class CreateJobPage:
                 if auth.get("authenticated"):
                     self.divar_status_text.value = (
                         f"Divar connected ({auth.get('phone_masked') or 'session'}) · "
-                        f"{auth.get('daily_quota_remaining', 0)}/{auth.get('daily_quota_limit', 25)} daily lookups left."
+                        f"{auth.get('daily_quota_remaining', 0)}/{auth.get('daily_quota_limit', 200)} daily lookups left."
                     )
                 else:
                     self.divar_status_text.value = (

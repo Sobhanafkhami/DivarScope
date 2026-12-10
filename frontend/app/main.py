@@ -93,8 +93,8 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
                 state.divar_authenticated = bool(auth_status.get("authenticated", False))
                 state.divar_phone_masked = auth_status.get("phone_masked")
                 state.divar_quota_used = int(auth_status.get("daily_fetches_used", 0) or 0)
-                state.divar_quota_limit = int(auth_status.get("daily_quota_limit", 25) or 25)
-                state.divar_quota_remaining = int(auth_status.get("daily_quota_remaining", 25) or 0)
+                state.divar_quota_limit = int(auth_status.get("daily_quota_limit", 200) or 200)
+                state.divar_quota_remaining = int(auth_status.get("daily_quota_remaining", 200) or 0)
             except ApiClientError:
                 pass
         except ApiClientError:
