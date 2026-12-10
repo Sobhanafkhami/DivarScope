@@ -27,6 +27,7 @@ class ExportRequest(BaseModel):
     date_to: Optional[datetime] = None
     include_history: bool = False
     flatten_attributes: bool = False
+    include_contacts: bool = False
 
 
 class ColumnMissingStat(BaseModel):

@@ -140,9 +140,12 @@ class ExportService:
         tier: str,
         include_history: bool,
         flatten_attributes: bool,
+        include_contacts: bool = False,
         for_tabular: bool,
     ) -> tuple[list[str], list[dict[str, Any]]]:
         cols = list(CLEANED_BASE_COLUMNS)
+        if include_contacts:
+            cols.extend(["contact_phone", "contact_status", "contact_fetched_at"])
         if tier == "raw":
             cols.extend(RAW_EXTRA_COLUMNS)
         elif tier == "complete":
@@ -253,6 +256,7 @@ class ExportService:
         tier: str = "cleaned",
         include_history: bool = False,
         flatten_attributes: bool = False,
+        include_contacts: bool = False,
         **filters: Any,
     ) -> dict[str, Any]:
         self._validate(format, tier)
@@ -264,6 +268,7 @@ class ExportService:
             tier=tier,
             include_history=include_history,
             flatten_attributes=flatten_attributes,
+            include_contacts=include_contacts,
             for_tabular=(format != "json"),
         )
         total = len(all_records)
@@ -295,6 +300,7 @@ class ExportService:
             tier=tier,
             include_history=include_history,
             flatten_attributes=flatten_attributes,
+            include_contacts=include_contacts,
             for_tabular=False,
         )
 
@@ -316,6 +322,7 @@ class ExportService:
         tier: str = "cleaned",
         include_history: bool = False,
         flatten_attributes: bool = False,
+        include_contacts: bool = False,
         **filters: Any,
     ) -> tuple[bytes, str, int]:
         self._validate(format, tier)
@@ -327,6 +334,7 @@ class ExportService:
             tier=tier,
             include_history=include_history,
             flatten_attributes=flatten_attributes,
+            include_contacts=include_contacts,
             for_tabular=(format != "json"),
         )
         payload, media_type = self._serialize_bytes(cols, records, format)

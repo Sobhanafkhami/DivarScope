@@ -472,3 +472,92 @@ class ListingRepository:
         offset = (max(1, page) - 1) * max(1, page_size)
         rows = list((await session.execute(stmt.offset(offset).limit(page_size))).scalars().all())
         return rows, total
+
+    async def update_contact_info(
+        self,
+        session: AsyncSession,
+        listing_id: int,
+        *,
+        contact_phone: Optional[str],
+        contact_status: str,
+        fetched_at: Optional[datetime] = None,
+    ) -> Optional[Listing]:
+        """Persist opt-in authenticated seller contact result on a listing."""
+        item = await self.get_by_id(session, listing_id)
+        if item is None:
+            return None
+        if contact_phone is not None:
+            item.contact_phone = contact_phone
+        item.contact_status = contact_status
+        item.contact_fetched_at = fetched_at or utcnow()
+        await session.commit()
+        await session.refresh(item)
+        return item
+
+    async def query_contact_queue_candidates(
+        self,
+        session: AsyncSession,
+        *,
+        source_code: str = "divar",
+        limit: int = 25,
+        skip_unavailable: bool = True,
+        search: Optional[str] = None,
+        keyword_id: Optional[int] = None,
+        category: Optional[str] = None,
+        city: Optional[str] = None,
+        location: Optional[str] = None,
+        min_price: Optional[int] = None,
+        max_price: Optional[int] = None,
+        is_valid: Optional[bool] = None,
+    ) -> tuple[list[Listing], int]:
+        """Find unfetched Divar listings eligible for the capped contact lookup queue."""
+        filters = [
+            Listing.source_code == source_code.strip().lower(),
+            or_(Listing.contact_phone.is_(None), Listing.contact_phone == ""),
+            Listing.status == "active",
+        ]
+        if skip_unavailable:
+            filters.append(
+                or_(
+                    Listing.contact_status.is_(None),
+                    Listing.contact_status.notin_(["chat_only", "hidden", "not_found", "unavailable"]),
+                )
+            )
+        if keyword_id is not None:
+            subq = select(ListingKeyword.listing_id).where(ListingKeyword.keyword_id == keyword_id)
+            filters.append(Listing.id.in_(subq))
+        if category:
+            filters.append(Listing.category.ilike(f"%{category.strip()}%"))
+        if city:
+            filters.append(Listing.city.ilike(f"%{city.strip()}%"))
+        if location:
+            loc_pat = f"%{location.strip()}%"
+            filters.append(or_(Listing.location.ilike(loc_pat), Listing.city.ilike(loc_pat)))
+        if min_price is not None:
+            filters.append(Listing.price_amount >= min_price)
+        if max_price is not None:
+            filters.append(Listing.price_amount <= max_price)
+        if is_valid is not None:
+            filters.append(Listing.is_valid.is_(is_valid))
+        if search and search.strip():
+            pat = f"%{search.strip()}%"
+            filters.append(
+                or_(
+                    Listing.title.ilike(pat),
+                    Listing.description.ilike(pat),
+                    Listing.location.ilike(pat),
+                    Listing.external_id.ilike(pat),
+                )
+            )
+
+        count_stmt = select(func.count(func.distinct(Listing.id))).where(*filters)
+        total = int((await session.execute(count_stmt)).scalar_one() or 0)
+
+        stmt = (
+            select(Listing)
+            .where(*filters)
+            .order_by(desc(Listing.last_seen_at), desc(Listing.id))
+            .limit(max(1, limit))
+        )
+        rows = list((await session.execute(stmt)).scalars().all())
+        return rows, total

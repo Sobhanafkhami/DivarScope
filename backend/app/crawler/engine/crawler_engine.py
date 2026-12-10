@@ -9,6 +9,7 @@ from typing import Any, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from backend.app.core.exceptions import CompliancePolicyError, DomainError
 from backend.app.core.logging import get_logger
 from backend.app.crawler.adapters.base import DiscoveredListingRef, RawListingData
 from backend.app.crawler.adapters.registry import SourceRegistry
@@ -20,6 +21,7 @@ from backend.app.repositories.keyword_repo import KeywordRepository
 from backend.app.repositories.listing_repo import ListingRepository
 from backend.app.repositories.quality_repo import QualityRepository
 from backend.app.repositories.source_repo import SourceRepository
+from backend.app.services.divar_auth_service import DivarAuthService
 
 logger = get_logger(__name__)
 
@@ -49,6 +51,10 @@ class JobExecutionConfig:
     request_delay_sec: float = 3.5
     concurrency: int = 1
     trigger_type: str = "manual"
+    collect_phone_numbers: bool = False
+    max_contact_fetches: int = 10
+    contact_delay_sec: float = 5.0
+    respect_contact_spacing: bool = True
 
 
 @dataclass
@@ -64,6 +70,7 @@ class JobRunSummary:
     listings_updated: int = 0
     duplicates_count: int = 0
     error_count: int = 0
+    contacts_fetched: int = 0
     source_statuses: dict[str, str] = field(default_factory=dict)
 
 
@@ -81,10 +88,12 @@ class MultiSourceCrawlerEngine:
         session_factory: async_sessionmaker[AsyncSession],
         registry: SourceRegistry,
         config: JobExecutionConfig,
+        divar_auth_service: Optional[DivarAuthService] = None,
     ) -> None:
         self._session_factory = session_factory
         self._registry = registry
         self.config = config
+        self._divar_auth_service = divar_auth_service
 
         self._search_engine = KeywordSearchEngine()
         self._processor = UniversalListingProcessor()
@@ -106,6 +115,7 @@ class MultiSourceCrawlerEngine:
         self._listings_updated = 0
         self._duplicates_count = 0
         self._error_count = 0
+        self._contacts_fetched = 0
         self._completed_slices = 0
         self._total_slices = max(1, len(config.source_codes) * len(config.keywords))
         self._active_source: Optional[str] = None
@@ -179,6 +189,8 @@ class MultiSourceCrawlerEngine:
         adapter = self._registry.create(source_code, config=source_cfg)
         source_status = "completed"
         source_stop_reason: Optional[str] = None
+        contacts_attempted = 0
+        contacts_halted = False
 
         try:
             for kw in self.config.keywords:
@@ -229,7 +241,7 @@ class MultiSourceCrawlerEngine:
                 async def on_record(
                     raw: RawListingData, _ref: DiscoveredListingRef, kw_target: KeywordTarget = kw
                 ) -> str:
-                    nonlocal kw_saved_delta
+                    nonlocal kw_saved_delta, contacts_attempted, contacts_halted
                     processed = self._processor.process(
                         raw,
                         keyword_original=kw_target.original_keyword,
@@ -237,7 +249,7 @@ class MultiSourceCrawlerEngine:
                     )
                     km = processed.keyword_match
                     async with self._session_factory() as session:
-                        _listing, outcome = await self._listing_repo.upsert_listing(
+                        listing, outcome = await self._listing_repo.upsert_listing(
                             session,
                             source_id=source_id,
                             source_code=source_code,
@@ -248,6 +260,74 @@ class MultiSourceCrawlerEngine:
                             relevance_score=km.relevance_score if km else 0.5,
                             job_id=self.config.job_id,
                         )
+
+                        # Opt-in, rate-limited, count-capped seller phone lookup (Divar only)
+                        if (
+                            source_code == "divar"
+                            and self.config.collect_phone_numbers
+                            and self._divar_auth_service is not None
+                            and not contacts_halted
+                            and contacts_attempted < self.config.max_contact_fetches
+                            and not listing.contact_phone
+                        ):
+                            contacts_attempted += 1
+                            try:
+                                c_res = await self._divar_auth_service.fetch_contact_for_listing(
+                                    session,
+                                    listing.id,
+                                    min_delay_sec=self.config.contact_delay_sec,
+                                    respect_spacing=self.config.respect_contact_spacing,
+                                )
+                                c_status = str(c_res.get("contact_status") or "")
+                                if c_status == "fetched" and c_res.get("contact_phone"):
+                                    async with self._stats_lock:
+                                        self._contacts_fetched += 1
+                                    await self._job_repo.add_log(
+                                        session,
+                                        job_id=self.config.job_id,
+                                        source_code=source_code,
+                                        keyword_id=kw_target.keyword_id,
+                                        level="INFO",
+                                        event="contact_fetched",
+                                        message=(
+                                            f"Fetched seller phone for {listing.external_id} "
+                                            f"({contacts_attempted}/{self.config.max_contact_fetches} job cap)."
+                                        ),
+                                    )
+                                elif c_status in ("auth_required", "rate_limited", "captcha_required"):
+                                    contacts_halted = True
+                                    await self._job_repo.add_log(
+                                        session,
+                                        job_id=self.config.job_id,
+                                        source_code=source_code,
+                                        keyword_id=kw_target.keyword_id,
+                                        level="WARNING",
+                                        event="contacts_halted_restricted",
+                                        message=f"Stopped job phone lookups ({c_status}): {c_res.get('message')}",
+                                    )
+                                if int(c_res.get("daily_quota_remaining", 0)) <= 0:
+                                    contacts_halted = True
+                                    await self._job_repo.add_log(
+                                        session,
+                                        job_id=self.config.job_id,
+                                        source_code=source_code,
+                                        keyword_id=kw_target.keyword_id,
+                                        level="WARNING",
+                                        event="contacts_quota_reached",
+                                        message="Daily contact safety quota reached; continuing listing crawl without phone lookups.",
+                                    )
+                            except (CompliancePolicyError, DomainError) as exc:
+                                contacts_halted = True
+                                await self._job_repo.add_log(
+                                    session,
+                                    job_id=self.config.job_id,
+                                    source_code=source_code,
+                                    keyword_id=kw_target.keyword_id,
+                                    level="WARNING",
+                                    event="contacts_halted_policy",
+                                    message=f"Halted phone lookups: {exc.message}",
+                                )
+
                     async with self._stats_lock:
                         if outcome == "saved":
                             self._listings_saved += 1
@@ -462,6 +542,7 @@ class MultiSourceCrawlerEngine:
                     "updated": self._listings_updated,
                     "duplicates": self._duplicates_count,
                     "errors": self._error_count,
+                    "contacts_fetched": self._contacts_fetched,
                 },
             )
 
@@ -475,5 +556,6 @@ class MultiSourceCrawlerEngine:
             listings_updated=self._listings_updated,
             duplicates_count=self._duplicates_count,
             error_count=self._error_count,
+            contacts_fetched=self._contacts_fetched,
             source_statuses=source_statuses,
         )

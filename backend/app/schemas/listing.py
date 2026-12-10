@@ -35,6 +35,9 @@ class ListingSummaryOut(BaseModel):
     price_currency: Optional[str] = None
     price_type: Optional[str] = None
     seller_type: Optional[str] = None
+    contact_phone: Optional[str] = None
+    contact_status: Optional[str] = None
+    contact_fetched_at: Optional[datetime] = None
     status: str = "active"
     quality_score: float = 1.0
     quality_flags: list[str] = Field(default_factory=list)

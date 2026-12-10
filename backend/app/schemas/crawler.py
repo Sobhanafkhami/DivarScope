@@ -20,6 +20,9 @@ class CrawlerStartRequest(BaseModel):
     concurrency: int = Field(default=1, ge=1, le=4)
     match_mode: Literal["exact", "partial", "multi_token"] = "partial"
     name: Optional[str] = Field(default=None, max_length=255)
+    collect_phone_numbers: bool = False
+    max_contact_fetches: int = Field(default=10, ge=1, le=25)
+    contact_delay_sec: float = Field(default=5.0, ge=4.0, le=120.0)
 
 
 class CrawlerActionRequest(BaseModel):

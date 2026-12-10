@@ -81,6 +81,13 @@ class Listing(Base):
     attributes: Mapped[dict[str, Any]] = mapped_column(JSON_TYPE, nullable=False, default=dict)
     images: Mapped[list[dict[str, Any]]] = mapped_column(JSON_TYPE, nullable=False, default=list)
 
+    # Authenticated Seller Contact (opt-in, strictly rate-limited & count-capped)
+    contact_phone: Mapped[Optional[str]] = mapped_column(String(32), nullable=True, index=True)
+    contact_status: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    contact_fetched_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     # Lifecycle timestamps
     published_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True

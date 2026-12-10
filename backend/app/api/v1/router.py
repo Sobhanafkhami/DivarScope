@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from backend.app.api.v1 import crawler, export, jobs, keywords, listings, sources, statistics
+from backend.app.api.v1 import (
+    crawler,
+    divar_auth,
+    export,
+    jobs,
+    keywords,
+    listings,
+    sources,
+    statistics,
+)
 from backend.app.core.security import verify_api_key
 
 api_v1_router = APIRouter(
@@ -19,3 +28,4 @@ api_v1_router.include_router(jobs.router)
 api_v1_router.include_router(listings.router)
 api_v1_router.include_router(statistics.router)
 api_v1_router.include_router(export.router)
+api_v1_router.include_router(divar_auth.router)

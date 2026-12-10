@@ -16,9 +16,11 @@ from backend.app.core.exceptions import register_exception_handlers
 from backend.app.core.logging import configure_logging, get_logger
 from backend.app.crawler.adapters.registry import get_default_source_registry
 from backend.app.crawler.scheduler.auto_scheduler import KeywordAutoScheduler
+from backend.app.crawler.scheduler.contact_queue import ContactQueueManager
 from backend.app.crawler.scheduler.worker import CrawlerWorkerManager
 from backend.app.database.seed import seed_sources
 from backend.app.database.session import dispose_engine, get_db, get_session_factory, init_engine
+from backend.app.services.divar_auth_service import DivarAuthService
 
 logger = get_logger(__name__)
 
@@ -33,10 +35,21 @@ async def lifespan(app: FastAPI):
     if getattr(app.state, "source_registry", None) is None:
         app.state.source_registry = get_default_source_registry()
 
+    if getattr(app.state, "divar_auth_service", None) is None:
+        app.state.divar_auth_service = DivarAuthService(settings=settings)
+
     if getattr(app.state, "worker_manager", None) is None:
         app.state.worker_manager = CrawlerWorkerManager(
             get_session_factory(),
             registry=app.state.source_registry,
+            settings=settings,
+            divar_auth_service=app.state.divar_auth_service,
+        )
+
+    if getattr(app.state, "contact_queue_manager", None) is None:
+        app.state.contact_queue_manager = ContactQueueManager(
+            get_session_factory(),
+            divar_auth_service=app.state.divar_auth_service,
             settings=settings,
         )
 
@@ -65,6 +78,9 @@ async def lifespan(app: FastAPI):
     scheduler: KeywordAutoScheduler | None = getattr(app.state, "auto_scheduler", None)
     if scheduler is not None:
         await scheduler.stop()
+    contact_queue: ContactQueueManager | None = getattr(app.state, "contact_queue_manager", None)
+    if contact_queue is not None:
+        await contact_queue.shutdown()
     worker: CrawlerWorkerManager | None = getattr(app.state, "worker_manager", None)
     if worker is not None:
         await worker.shutdown()

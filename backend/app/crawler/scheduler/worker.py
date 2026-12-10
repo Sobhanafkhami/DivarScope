@@ -27,6 +27,7 @@ from backend.app.database.seed import seed_sources
 from backend.app.repositories.job_repo import JobRepository
 from backend.app.repositories.keyword_repo import KeywordRepository
 from backend.app.repositories.source_repo import SourceRepository
+from backend.app.services.divar_auth_service import DivarAuthService
 
 logger = get_logger(__name__)
 
@@ -51,11 +52,13 @@ class CrawlerWorkerManager:
         *,
         registry: Optional[SourceRegistry] = None,
         settings: Optional[Settings] = None,
+        divar_auth_service: Optional[DivarAuthService] = None,
         max_concurrent_jobs: int = 4,
     ) -> None:
         self._session_factory = session_factory
         self._registry = registry or get_default_source_registry()
         self._settings = settings or get_settings()
+        self._divar_auth_service = divar_auth_service or DivarAuthService(settings=self._settings)
         self._max_concurrent_jobs = max(1, int(max_concurrent_jobs))
 
         self._job_repo = JobRepository()
@@ -144,6 +147,10 @@ class CrawlerWorkerManager:
         name: Optional[str] = None,
         trigger_type: str = "manual",
         enforce_min_delay: bool = True,
+        collect_phone_numbers: bool = False,
+        max_contact_fetches: Optional[int] = None,
+        contact_delay_sec: Optional[float] = None,
+        respect_contact_spacing: Optional[bool] = None,
     ) -> str:
         """Validate inputs, resolve sources & keywords, persist job, and launch async task."""
         self._prune_finished()
@@ -173,6 +180,29 @@ class CrawlerWorkerManager:
             enforce_min_delay=enforce_min_delay,
         )
 
+        eff_max_contacts = (
+            max_contact_fetches
+            if max_contact_fetches is not None
+            else self._settings.DIVAR_CONTACT_DEFAULT_PER_JOB
+        )
+        eff_contact_delay = (
+            contact_delay_sec
+            if contact_delay_sec is not None
+            else self._settings.DIVAR_CONTACT_DEFAULT_DELAY_SEC
+        )
+        if collect_phone_numbers:
+            if eff_max_contacts < 1 or eff_max_contacts > self._settings.DIVAR_CONTACT_MAX_PER_JOB:
+                raise CompliancePolicyError(
+                    f"max_contact_fetches must be between 1 and {self._settings.DIVAR_CONTACT_MAX_PER_JOB}."
+                )
+            if enforce_min_delay and eff_contact_delay < self._settings.DIVAR_CONTACT_MIN_DELAY_SEC:
+                raise CompliancePolicyError(
+                    f"contact_delay_sec ({eff_contact_delay}s) violates minimum polite contact delay "
+                    f"({self._settings.DIVAR_CONTACT_MIN_DELAY_SEC}s)."
+                )
+            if eff_contact_delay > 120.0:
+                raise CompliancePolicyError("contact_delay_sec cannot exceed 120.0s.")
+
         raw_keywords = [str(k).strip() for k in (keywords or []) if str(k).strip()]
         req_kw_ids = [int(kid) for kid in (keyword_ids or [])]
         if not raw_keywords and not req_kw_ids:
@@ -200,6 +230,22 @@ class CrawlerWorkerManager:
 
             if not resolved_sources:
                 raise DomainError("No enabled data sources available for collection.")
+
+            if collect_phone_numbers:
+                if "divar" not in resolved_sources:
+                    raise DomainError(
+                        "Seller phone number collection requires the 'divar' source to be selected."
+                    )
+                auth_status = await self._divar_auth_service.get_status(session)
+                if not auth_status["authenticated"]:
+                    raise DomainError(
+                        "Divar account login is required before enabling seller phone collection.",
+                        status_code=401,
+                    )
+                if int(auth_status["daily_quota_remaining"]) <= 0:
+                    raise CompliancePolicyError(
+                        f"Daily contact safety quota reached ({auth_status['daily_fetches_used']}/{auth_status['daily_quota_limit']})."
+                    )
 
             # Resolve target keywords (creating Keyword records for inline strings automatically)
             targets_by_id: dict[int, KeywordTarget] = {}
@@ -247,6 +293,9 @@ class CrawlerWorkerManager:
                 "request_delay_sec": eff_delay,
                 "concurrency": eff_conc,
                 "match_mode": match_mode,
+                "collect_phone_numbers": bool(collect_phone_numbers),
+                "max_contact_fetches": eff_max_contacts if collect_phone_numbers else 0,
+                "contact_delay_sec": eff_contact_delay if collect_phone_numbers else 0.0,
             }
             await self._job_repo.create_job(
                 session,
@@ -268,11 +317,18 @@ class CrawlerWorkerManager:
             request_delay_sec=eff_delay,
             concurrency=eff_conc,
             trigger_type=trigger_type,
+            collect_phone_numbers=bool(collect_phone_numbers),
+            max_contact_fetches=eff_max_contacts,
+            contact_delay_sec=eff_contact_delay,
+            respect_contact_spacing=(
+                respect_contact_spacing if respect_contact_spacing is not None else enforce_min_delay
+            ),
         )
         engine = MultiSourceCrawlerEngine(
             session_factory=self._session_factory,
             registry=self._registry,
             config=exec_cfg,
+            divar_auth_service=self._divar_auth_service if collect_phone_numbers else None,
         )
 
         async def _runner() -> None:

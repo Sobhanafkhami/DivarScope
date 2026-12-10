@@ -76,6 +76,14 @@ class Settings(BaseSettings):
     SCHEDULER_TICK_INTERVAL_SEC: float = 30.0
     SCHEDULER_MIN_INTERVAL_MINUTES: int = 10
 
+    # Authenticated Divar Account & Rate-Limited Contact Lookup Guardrails
+    DIVAR_CONTACT_MIN_DELAY_SEC: float = 4.0
+    DIVAR_CONTACT_DEFAULT_DELAY_SEC: float = 5.0
+    DIVAR_CONTACT_MAX_PER_JOB: int = 25
+    DIVAR_CONTACT_DEFAULT_PER_JOB: int = 10
+    DIVAR_CONTACT_DAILY_QUOTA_DEFAULT: int = 25
+    DIVAR_CONTACT_DAILY_QUOTA_MAX: int = 50
+
     @field_validator("CRAWLER_MIN_DELAY_SEC")
     @classmethod
     def enforce_hard_min_delay(cls, v: float) -> float:
@@ -108,6 +116,21 @@ class Settings(BaseSettings):
     @classmethod
     def enforce_min_schedule_interval(cls, v: int) -> int:
         return max(5, int(v))
+
+    @field_validator("DIVAR_CONTACT_MIN_DELAY_SEC")
+    @classmethod
+    def enforce_contact_min_delay(cls, v: float) -> float:
+        return max(4.0, float(v))
+
+    @field_validator("DIVAR_CONTACT_MAX_PER_JOB")
+    @classmethod
+    def enforce_contact_max_per_job(cls, v: int) -> int:
+        return max(1, min(25, int(v)))
+
+    @field_validator("DIVAR_CONTACT_DAILY_QUOTA_MAX")
+    @classmethod
+    def enforce_contact_daily_quota_max(cls, v: int) -> int:
+        return max(1, min(50, int(v)))
 
 
 @lru_cache(maxsize=1)

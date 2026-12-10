@@ -93,6 +93,9 @@ async def start_crawler(
         concurrency=payload.concurrency,
         match_mode=payload.match_mode,
         name=payload.name,
+        collect_phone_numbers=payload.collect_phone_numbers,
+        max_contact_fetches=payload.max_contact_fetches,
+        contact_delay_sec=payload.contact_delay_sec,
     )
     return {
         "job_id": job_id,

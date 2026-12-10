@@ -9,17 +9,20 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.api.deps import get_divar_auth_service
 from backend.app.core.exceptions import ResourceNotFoundError
 from backend.app.database.session import get_db
 from backend.app.models.listing import Listing
 from backend.app.repositories.listing_repo import ListingRepository
 from backend.app.repositories.snapshot_repo import SnapshotRepository
+from backend.app.schemas.divar_auth import ListingContactFetchResponse
 from backend.app.schemas.listing import (
     ListingDetailOut,
     ListingSnapshotOut,
     PaginatedListingsOut,
     RecentChangeOut,
 )
+from backend.app.services.divar_auth_service import DivarAuthService
 
 router = APIRouter(prefix="/listings", tags=["Listings"])
 
@@ -59,6 +62,9 @@ def _serialize_summary(item: Listing) -> dict:
         "price_currency": item.price_currency,
         "price_type": item.price_type,
         "seller_type": item.seller_type,
+        "contact_phone": item.contact_phone,
+        "contact_status": item.contact_status,
+        "contact_fetched_at": item.contact_fetched_at,
         "status": item.status,
         "quality_score": item.quality_score,
         "quality_flags": list(item.quality_flags or []),
@@ -198,3 +204,18 @@ async def get_listing_history(
         raise ResourceNotFoundError(f"Listing ID {listing_id} not found.")
     snap_repo = SnapshotRepository()
     return await snap_repo.list_for_listing(db, listing_id)
+
+
+@router.post("/{listing_id}/fetch-contact", response_model=ListingContactFetchResponse)
+async def fetch_listing_contact(
+    listing_id: int,
+    force_refresh: bool = Query(default=False),
+    db: AsyncSession = Depends(get_db),
+    auth_service: DivarAuthService = Depends(get_divar_auth_service),
+) -> dict:
+    """On-demand rate-limited seller phone lookup for a single Divar listing using the connected account."""
+    return await auth_service.fetch_contact_for_listing(
+        db,
+        listing_id,
+        force_refresh=force_refresh,
+    )

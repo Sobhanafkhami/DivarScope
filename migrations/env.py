@@ -14,6 +14,7 @@ from backend.app.models import (  # noqa: F401 - ensure all ORM tables are regis
     CollectionJobKeyword,
     CollectionLog,
     DataQualityReport,
+    DivarSession,
     Keyword,
     Listing,
     ListingKeyword,

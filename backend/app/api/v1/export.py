@@ -50,6 +50,7 @@ async def preview_export(
     date_to: Optional[datetime] = Query(default=None),
     include_history: bool = Query(default=False),
     flatten_attributes: bool = Query(default=False),
+    include_contacts: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Preview export record count, available columns, missing value stats, and estimated file size."""
@@ -71,6 +72,7 @@ async def preview_export(
         date_to=date_to,
         include_history=include_history,
         flatten_attributes=flatten_attributes,
+        include_contacts=include_contacts,
     )
 
 
@@ -98,6 +100,7 @@ async def export_dataset(
         date_to=payload.date_to,
         include_history=payload.include_history,
         flatten_attributes=payload.flatten_attributes,
+        include_contacts=payload.include_contacts,
     )
     ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     filename = f"divarscope_{payload.tier}_{ts}.{payload.format}"
