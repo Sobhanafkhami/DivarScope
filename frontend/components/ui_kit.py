@@ -71,39 +71,41 @@ def build_page_header(
     if badge is not None:
         title_controls.append(badge)
 
+    right_controls = actions or []
     left_col = ft.Column(
         spacing=4,
-        expand=True,
+        col={"xs": 12, "lg": 6} if right_controls else 12,
         controls=[
             ft.Row(
                 spacing=10,
-                tight=True,
+                wrap=True,
+                run_spacing=6,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=title_controls,
             ),
             *([page_subtitle(subtitle)] if subtitle else []),
         ],
     )
-    right_controls = actions or []
-    header_row = ft.Row(
-        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    row_controls: list[ft.Control] = [left_col]
+    if right_controls:
+        row_controls.append(
+            ft.Container(
+                col={"xs": 12, "lg": 6},
+                content=ft.Row(
+                    spacing=8,
+                    run_spacing=8,
+                    wrap=True,
+                    alignment=ft.MainAxisAlignment.END,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=right_controls,
+                ),
+            )
+        )
+    header_row = ft.ResponsiveRow(
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        spacing=16,
-        controls=[
-            left_col,
-            *(
-                [
-                    ft.Row(
-                        spacing=10,
-                        tight=True,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=right_controls,
-                    )
-                ]
-                if right_controls
-                else []
-            ),
-        ],
+        spacing=12,
+        run_spacing=10,
+        controls=row_controls,
     )
     return ft.Container(content=header_row, margin=ft.Margin.only(bottom=4))
 
@@ -136,17 +138,30 @@ def build_section_card(
     if subtitle:
         header_left.append(ft.Text(subtitle, size=12, color=TEXT_SECONDARY))
 
-    header_row = ft.Row(
-        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        spacing=12,
-        controls=[
-            ft.Column(spacing=2, expand=True, controls=header_left),
-            *([header_right] if header_right is not None else []),
-        ],
-    )
+    if header_right is None:
+        header_ctrl: ft.Control = ft.Column(spacing=2, controls=header_left)
+    else:
+        header_ctrl = ft.ResponsiveRow(
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+            run_spacing=8,
+            controls=[
+                ft.Column(spacing=2, col={"xs": 12, "lg": 7}, controls=header_left),
+                ft.Container(
+                    col={"xs": 12, "lg": 5},
+                    content=ft.Row(
+                        wrap=True,
+                        spacing=8,
+                        run_spacing=8,
+                        alignment=ft.MainAxisAlignment.END,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[header_right],
+                    ),
+                ),
+            ],
+        )
     return card_container(
-        ft.Column(spacing=14, controls=[header_row, content]),
+        ft.Column(spacing=14, controls=[header_ctrl, content]),
         padding=padding,
         expand=resolved_expand,
         bgcolor=bgcolor,
@@ -444,26 +459,49 @@ def build_callout_banner(
         text_controls.append(ft.Text(title, size=13, weight=ft.FontWeight.W_600, color=TEXT_PRIMARY))
     text_controls.append(ft.Text(message, size=12, color=TEXT_SECONDARY))
 
-    row_controls: list[ft.Control] = [
-        ft.Container(
-            width=32,
-            height=32,
-            border_radius=ft.BorderRadius.all(RADIUS_MD),
-            bgcolor=ft.Colors.with_opacity(0.14, accent),
-            alignment=ft.Alignment.CENTER,
-            content=ft.Icon(icon or default_icon, size=18, color=accent),
-        ),
-        ft.Column(spacing=2, expand=True, controls=text_controls),
-    ]
+    main_col = ft.Row(
+        spacing=12,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        col={"xs": 12, "lg": 8} if action is not None else 12,
+        controls=[
+            ft.Container(
+                width=32,
+                height=32,
+                border_radius=ft.BorderRadius.all(RADIUS_MD),
+                bgcolor=ft.Colors.with_opacity(0.14, accent),
+                alignment=ft.Alignment.CENTER,
+                content=ft.Icon(icon or default_icon, size=18, color=accent),
+            ),
+            ft.Column(spacing=2, expand=True, controls=text_controls),
+        ],
+    )
+    row_controls: list[ft.Control] = [main_col]
     if action is not None:
-        row_controls.append(action)
+        row_controls.append(
+            ft.Container(
+                col={"xs": 12, "lg": 4},
+                content=ft.Row(
+                    wrap=True,
+                    spacing=8,
+                    run_spacing=8,
+                    alignment=ft.MainAxisAlignment.END,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[action],
+                ),
+            )
+        )
 
     return ft.Container(
         bgcolor=ft.Colors.with_opacity(0.08, accent),
         border=ft.Border.all(1, ft.Colors.with_opacity(0.28, accent)),
         border_radius=ft.BorderRadius.all(RADIUS_LG),
         padding=ft.Padding.symmetric(horizontal=14, vertical=12),
-        content=ft.Row(spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=row_controls),
+        content=ft.ResponsiveRow(
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+            run_spacing=8,
+            controls=row_controls,
+        ),
     )
 
 
@@ -574,6 +612,37 @@ def build_data_table(
     )
 
 
+def wrap_responsive_table(table: ft.DataTable, *, min_width: int = 680) -> ft.Container:
+    """Stretch DataTable to full card width on large monitors while scrolling horizontally when narrow."""
+    table.width = float(min_width)
+    scroll_row = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[table])
+
+    def _on_size_change(e: ft.LayoutSizeChangeEvent) -> None:
+        if e.width and e.width > 0:
+            target = max(float(min_width), float(e.width) - 2.0)
+            if abs(float(table.width or 0) - target) > 4.0:
+                table.width = target
+                _safe_update_control(table)
+
+    return ft.Container(content=scroll_row, on_size_change=_on_size_change)
+
+
+def responsive_dialog_width(page: ft.Page | None, preferred: int = 480, minimum: int = 300) -> int:
+    """Compute a safe modal dialog width inside current viewport bounds."""
+    win_w = getattr(page, "width", None)
+    if not win_w:
+        return preferred
+    return max(minimum, min(preferred, int(win_w) - 80))
+
+
+def responsive_dialog_height(page: ft.Page | None, preferred: int = 520, minimum: int = 320) -> int:
+    """Compute a safe modal dialog height inside current viewport bounds."""
+    win_h = getattr(page, "height", None)
+    if not win_h:
+        return preferred
+    return max(minimum, min(preferred, int(win_h) - 180))
+
+
 def build_selectable_chip(
     label: str,
     selected: bool = False,
@@ -647,11 +716,11 @@ def build_breadcrumb_bar(
     on_back: Callable | None = None,
     actions: list[ft.Control] | None = None,
 ) -> ft.Container:
-    """Top breadcrumb bar for in-context drill-down views."""
+    """Responsive top breadcrumb bar for in-context drill-down views."""
     left = ft.Row(
         spacing=10,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        expand=True,
+        col={"xs": 12, "lg": 6} if actions else 12,
         controls=[
             secondary_button(back_label, icon=ft.Icons.ARROW_BACK_ROUNDED, on_click=on_back),
             ft.Text("/", size=13, color=TEXT_MUTED),
@@ -666,22 +735,31 @@ def build_breadcrumb_bar(
             ),
         ],
     )
-    right = ft.Row(
-        spacing=8,
-        tight=True,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        controls=actions or [],
-    )
+    row_controls: list[ft.Control] = [left]
+    if actions:
+        row_controls.append(
+            ft.Container(
+                col={"xs": 12, "lg": 6},
+                content=ft.Row(
+                    spacing=8,
+                    run_spacing=8,
+                    wrap=True,
+                    alignment=ft.MainAxisAlignment.END,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=actions,
+                ),
+            )
+        )
     return ft.Container(
         bgcolor=BG_SURFACE,
         border=ft.Border.all(1, BORDER_SUBTLE),
         border_radius=ft.BorderRadius.all(RADIUS_LG),
         padding=ft.Padding.symmetric(horizontal=14, vertical=10),
-        content=ft.Row(
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        content=ft.ResponsiveRow(
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=12,
-            controls=[left, *([right] if actions else [])],
+            spacing=10,
+            run_spacing=8,
+            controls=row_controls,
         ),
     )
 
@@ -792,7 +870,7 @@ class SegmentedTabView:
         self.on_change = on_change
         self._trailing = trailing
 
-        self._bar_row = ft.Row(spacing=4, tight=True, wrap=True)
+        self._bar_row = ft.Row(spacing=4, tight=True, wrap=True, run_spacing=4)
         self.content_host = ft.Container(expand=True, content=self.panels[self.selected_index])
         self._bar_shell = ft.Container(
             bgcolor=BG_SIDEBAR,
@@ -801,16 +879,33 @@ class SegmentedTabView:
             padding=ft.Padding.all(4),
             content=self._bar_row,
         )
-        top_row_controls: list[ft.Control] = [self._bar_shell]
         if self._trailing is not None:
-            top_row_controls.append(self._trailing)
-        self.header_bar = ft.Row(
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            wrap=True,
-            spacing=12,
-            controls=top_row_controls,
-        )
+            self.header_bar: ft.Control = ft.ResponsiveRow(
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=10,
+                run_spacing=8,
+                controls=[
+                    ft.Row(
+                        col={"xs": 12, "md": 8},
+                        wrap=True,
+                        controls=[self._bar_shell],
+                    ),
+                    ft.Row(
+                        col={"xs": 12, "md": 4},
+                        wrap=True,
+                        spacing=8,
+                        alignment=ft.MainAxisAlignment.END,
+                        controls=[self._trailing],
+                    ),
+                ],
+            )
+        else:
+            self.header_bar = ft.Row(
+                wrap=True,
+                spacing=10,
+                run_spacing=8,
+                controls=[self._bar_shell],
+            )
         self.root = ft.Column(
             expand=True,
             spacing=16,
@@ -947,6 +1042,7 @@ def open_confirm_dialog(
     )
     dialog = ft.AlertDialog(
         modal=True,
+        scrollable=True,
         bgcolor=BG_SURFACE,
         shape=ft.RoundedRectangleBorder(radius=RADIUS_XL),
         title=ft.Row(
@@ -965,7 +1061,7 @@ def open_confirm_dialog(
             ],
         ),
         content=ft.Container(
-            width=440,
+            width=responsive_dialog_width(page, preferred=440),
             padding=ft.Padding.only(top=4),
             content=ft.Text(message, size=13, color=TEXT_SECONDARY),
         ),

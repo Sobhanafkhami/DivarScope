@@ -237,7 +237,7 @@ def build_donut_chart_card(
                 fc.PieChartSection(
                     value=cnt,
                     title=f"{pct}%" if pct >= 8 else "",
-                    radius=28,
+                    radius=24,
                     color=color,
                     title_style=ft.TextStyle(size=10, color=TEXT_PRIMARY, weight=ft.FontWeight.BOLD),
                 )
@@ -279,11 +279,11 @@ def build_donut_chart_card(
         )
 
     donut = ft.Container(
-        width=166,
-        height=166,
+        width=148,
+        height=148,
         content=ft.Stack(
             controls=[
-                fc.PieChart(sections=sections, center_space_radius=40, sections_space=2),
+                fc.PieChart(sections=sections, center_space_radius=35, sections_space=2),
                 ft.Container(
                     alignment=ft.Alignment.CENTER,
                     content=ft.Column(
@@ -291,7 +291,7 @@ def build_donut_chart_card(
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                         spacing=1,
                         controls=[
-                            ft.Text(format_int(total), size=18, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
+                            ft.Text(format_int(total), size=17, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
                             ft.Text(center_label, size=10, color=TEXT_MUTED),
                         ],
                     ),
@@ -306,18 +306,23 @@ def build_donut_chart_card(
         col=col,
         expand=True if col is None else None,
         content=ft.Container(
-            height=214,
+            min_height=214,
             alignment=ft.Alignment.CENTER,
-            content=ft.Row(
+            content=ft.ResponsiveRow(
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=18,
+                spacing=14,
+                run_spacing=12,
                 controls=[
-                    donut,
+                    ft.Container(
+                        col={"xs": 12, "sm": 5},
+                        alignment=ft.Alignment.CENTER,
+                        content=donut,
+                    ),
                     ft.Column(
+                        col={"xs": 12, "sm": 7},
                         spacing=6,
                         alignment=ft.MainAxisAlignment.CENTER,
                         scroll=ft.ScrollMode.AUTO,
-                        expand=True,
                         controls=legend_rows,
                     ),
                 ],
