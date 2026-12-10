@@ -252,7 +252,7 @@ class ListingDetailsPage:
                         border=ft.Border.all(1, BORDER_SUBTLE),
                         border_radius=ft.BorderRadius.all(RADIUS_MD),
                         padding=ft.Padding.all(12),
-                        height=340,
+                        height=280,
                         content=ft.Column(
                             scroll=ft.ScrollMode.AUTO,
                             controls=[
@@ -419,7 +419,7 @@ class ListingDetailsPage:
         if attrs:
             attr_tiles = [
                 ft.Container(
-                    col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
+                    col={"xs": 12, "sm": 6, "md": 4, "lg": 3, "xxl": 2},
                     bgcolor=BG_ELEVATED,
                     border=ft.Border.all(1, BORDER_SUBTLE),
                     border_radius=ft.BorderRadius.all(RADIUS_MD),
@@ -489,9 +489,18 @@ class ListingDetailsPage:
         img_controls = [
             ft.Row(
                 spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.Icon(ft.Icons.IMAGE_OUTLINED, size=16, color=ACCENT_PRIMARY_LIGHT),
-                    ft.Text(str(im.get("url") or im), size=11.5, color=TEXT_SECONDARY, expand=True, selectable=True),
+                    ft.Text(
+                        str(im.get("url") or im),
+                        size=11.5,
+                        color=TEXT_SECONDARY,
+                        expand=True,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                        selectable=True,
+                    ),
                     secondary_button("Open Image", url=str(im.get("url") or im)),
                 ],
             )

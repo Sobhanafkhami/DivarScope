@@ -20,6 +20,7 @@ from frontend.components.ui_kit import (
     open_confirm_dialog,
     primary_button,
     secondary_button,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import COLLECT_NEW_SEARCH, TAB_COLLECT, AppState
@@ -177,6 +178,8 @@ class CrawlerMonitorPage:
 
         log_filters = ft.Row(
             spacing=6,
+            run_spacing=6,
+            wrap=True,
             controls=[
                 secondary_button(lvl, on_click=lambda _e, lv=lvl: self._set_log_filter(lv))
                 for lvl in ("ALL", "INFO", "WARNING", "ERROR")
@@ -296,7 +299,7 @@ class CrawlerMonitorPage:
         self.resume_btn.disabled = not (is_running and worker_state == "paused")
         self.stop_btn.disabled = not is_running
 
-        col = {"xs": 6, "sm": 4, "lg": 2}
+        col = {"xs": 6, "sm": 4, "lg": 4, "xl": 2}
         if not job:
             self.job_meta_text.value = "Ready to collect — start a search from the New Search tab."
             self.progress_bar.value = 0.0
@@ -356,7 +359,7 @@ class CrawlerMonitorPage:
                     )
                     for t in tasks
                 ]
-                self.tasks_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.tasks_table])
+                self.tasks_host.content = wrap_responsive_table(self.tasks_table, min_width=700)
 
         self._all_logs = list(data.get("recent_logs") or [])
         self._render_logs()
@@ -395,7 +398,7 @@ class CrawlerMonitorPage:
             )
             for j in jobs
         ]
-        self.jobs_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.jobs_table])
+        self.jobs_host.content = wrap_responsive_table(self.jobs_table, min_width=700)
 
     async def _on_pause(self, _e: ft.ControlEvent) -> None:
         try:

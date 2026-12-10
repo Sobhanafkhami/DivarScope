@@ -18,10 +18,13 @@ from frontend.components.ui_kit import (
     build_tag_chip,
     ghost_button,
     primary_button,
+    responsive_dialog_height,
+    responsive_dialog_width,
     secondary_button,
     styled_checkbox,
     styled_dropdown,
     styled_text_field,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.services.export_utils import records_to_xlsx_bytes
@@ -326,7 +329,7 @@ class ExportCenterPage:
                 )
                 for m in miss_stats[:15]
             ]
-            self.missing_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.missing_table])
+            self.missing_host.content = wrap_responsive_table(self.missing_table, min_width=460)
         else:
             self.missing_host.content = None
 
@@ -419,12 +422,13 @@ class ExportCenterPage:
 
         dlg = ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=BG_SURFACE,
             shape=ft.RoundedRectangleBorder(radius=RADIUS_XL),
             title=ft.Text("Export Current View", size=17, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
             content=ft.Container(
-                width=740,
-                height=520,
+                width=responsive_dialog_width(self.page, preferred=760, minimum=420),
+                height=responsive_dialog_height(self.page, preferred=520, minimum=320),
                 content=self.root,
             ),
             actions_padding=ft.Padding.only(left=20, right=20, bottom=16),

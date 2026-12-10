@@ -25,6 +25,7 @@ from frontend.components.ui_kit import (
     primary_button,
     secondary_button,
     set_button_loading,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import (
@@ -284,7 +285,7 @@ class DashboardPage:
 
         has_chart_data = bool(trends or top_kws or cat_dist or src_dist or total_ads > 0)
         self.charts_host.visible = has_chart_data
-        chart_col = {"xs": 12, "lg": 6}
+        chart_col = {"xs": 12, "xl": 6}
         self.charts_grid.controls = [
             build_line_chart_card(
                 "Collection Trends",
@@ -366,7 +367,7 @@ class DashboardPage:
                 )
                 for j in recent
             ]
-            self.activity_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.activity_table])
+            self.activity_host.content = wrap_responsive_table(self.activity_table, min_width=680)
 
     async def refresh(self) -> None:
         self.loading_indicator.visible = True

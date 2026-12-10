@@ -298,6 +298,7 @@ class CreateJobPage:
                     ),
                     ft.Row(
                         alignment=ft.MainAxisAlignment.END,
+                        wrap=True,
                         controls=[self.launch_btn],
                     ),
                 ],

@@ -20,6 +20,7 @@ from frontend.components.ui_kit import (
     secondary_button,
     styled_dropdown,
     styled_text_field,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import COLLECT_NEW_SEARCH, TAB_COLLECT, AppState
@@ -76,27 +77,27 @@ class ListingsExplorerPage:
             "Search Ads",
             hint_text="Title, description, or ad ID...",
             prefix_icon=ft.Icons.SEARCH_ROUNDED,
-            col={"xs": 12, "md": 4},
+            col={"xs": 12, "md": 6, "xl": 3},
             on_submit=self._on_apply_filters,
         )
         self.source_dd = styled_dropdown(
             "Source",
             value="",
             options=[ft.dropdown.Option("", "All Sources")],
-            col={"xs": 12, "sm": 6, "md": 2},
+            col={"xs": 12, "sm": 6, "md": 3, "xl": 2},
             on_select=self._on_apply_filters,
         )
         self.location_field = styled_text_field(
             "City / Area",
             hint_text="e.g. تهران, گیشا...",
-            col={"xs": 12, "sm": 6, "md": 2},
+            col={"xs": 12, "sm": 6, "md": 3, "xl": 2},
             on_submit=self._on_apply_filters,
         )
         self.sort_dd = styled_dropdown(
             "Sort",
             value="last_seen_at:desc",
             options=[ft.dropdown.Option(k, lbl) for k, lbl in SORT_OPTIONS],
-            col={"xs": 12, "sm": 6, "md": 2},
+            col={"xs": 12, "sm": 6, "md": 4, "xl": 2},
             on_select=self._on_apply_filters,
         )
         self.filters_toggle_btn = secondary_button(
@@ -111,10 +112,10 @@ class ListingsExplorerPage:
         )
 
         # Collapsible secondary filters
-        self.min_price_field = styled_text_field("Min Price", hint_text="0", col={"xs": 6, "md": 2})
-        self.max_price_field = styled_text_field("Max Price", hint_text="No max", col={"xs": 6, "md": 2})
+        self.min_price_field = styled_text_field("Min Price", hint_text="0", col={"xs": 6, "sm": 4, "md": 2})
+        self.max_price_field = styled_text_field("Max Price", hint_text="No max", col={"xs": 6, "sm": 4, "md": 2})
         self.category_field = styled_text_field(
-            "Category", hint_text="e.g. موبایل, خودرو...", col={"xs": 12, "sm": 6, "md": 3}
+            "Category", hint_text="e.g. موبایل, خودرو...", col={"xs": 12, "sm": 4, "md": 3}
         )
         self.keyword_dd = styled_dropdown(
             "Saved Keyword",
@@ -130,7 +131,7 @@ class ListingsExplorerPage:
                 ft.dropdown.Option("active", "Active"),
                 ft.dropdown.Option("unavailable", "Unavailable"),
             ],
-            col={"xs": 6, "md": 2},
+            col={"xs": 12, "sm": 6, "md": 2},
         )
 
         self.secondary_filters_panel = ft.Container(
@@ -205,10 +206,12 @@ class ListingsExplorerPage:
                             self.location_field,
                             self.sort_dd,
                             ft.Container(
-                                col={"xs": 12, "sm": 6, "md": 2},
+                                col={"xs": 12, "sm": 6, "md": 8, "xl": 3},
                                 content=ft.Row(
                                     spacing=8,
+                                    run_spacing=8,
                                     wrap=True,
+                                    alignment=ft.MainAxisAlignment.END,
                                     controls=[self.filters_toggle_btn, self.export_btn],
                                 ),
                             ),
@@ -223,6 +226,8 @@ class ListingsExplorerPage:
         footer = ft.Row(
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            wrap=True,
+            run_spacing=8,
             controls=[
                 self.page_info_text,
                 ft.Row(spacing=8, controls=[self.prev_btn, self.next_btn]),
@@ -550,7 +555,7 @@ class ListingsExplorerPage:
                 )
             )
         self.table.rows = rows
-        self.table_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.table])
+        self.table_host.content = wrap_responsive_table(self.table, min_width=760)
 
     def _open_detail(self, listing_id: int) -> None:
         self.state.selected_listing_id = listing_id

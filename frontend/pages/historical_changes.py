@@ -18,6 +18,7 @@ from frontend.components.ui_kit import (
     mono_text,
     primary_button,
     secondary_button,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import COLLECT_NEW_SEARCH, TAB_COLLECT, AppState
@@ -163,7 +164,7 @@ class HistoricalChangesPage:
                 )
             )
         self.recent_table.rows = rows
-        self.recent_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.recent_table])
+        self.recent_host.content = wrap_responsive_table(self.recent_table, min_width=720)
 
     async def refresh(self) -> None:
         self.loading_indicator.visible = True

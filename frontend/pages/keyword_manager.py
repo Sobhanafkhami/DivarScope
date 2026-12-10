@@ -17,9 +17,11 @@ from frontend.components.ui_kit import (
     ghost_button,
     open_confirm_dialog,
     primary_button,
+    responsive_dialog_width,
     secondary_button,
     styled_dropdown,
     styled_text_field,
+    wrap_responsive_table,
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import COLLECT_LIVE, TAB_COLLECT, AppState
@@ -57,13 +59,13 @@ class KeywordManagerPage:
             "Filter keywords",
             hint_text="e.g. iPhone, لپ تاپ, پراید...",
             prefix_icon=ft.Icons.SEARCH_ROUNDED,
-            expand=True,
+            col={"xs": 12, "sm": 8, "md": 9},
             on_submit=self._on_refresh,
         )
         self.kw_input = styled_text_field(
             "New Keyword",
             hint_text="iPhone 15 Pro / استخدام پایتون / دستگاه CNC",
-            col={"xs": 12, "md": 4},
+            col={"xs": 12, "md": 6, "xl": 4},
         )
         self.match_mode_dd = styled_dropdown(
             "Match Mode",
@@ -73,19 +75,19 @@ class KeywordManagerPage:
                 ft.dropdown.Option("exact", "Exact Phrase"),
                 ft.dropdown.Option("multi_token", "All Words"),
             ],
-            col={"xs": 12, "sm": 6, "md": 2},
+            col={"xs": 12, "sm": 6, "md": 3, "xl": 2},
         )
         self.cities_input = styled_text_field(
             "City (Optional)",
             value="tehran",
             hint_text="tehran, mashhad or all",
-            col={"xs": 12, "sm": 6, "md": 2},
+            col={"xs": 12, "sm": 6, "md": 3, "xl": 2},
         )
         self.interval_input = styled_text_field(
             "Auto-Repeat (min)",
             value="",
             hint_text="60 (blank = manual)",
-            col={"xs": 12, "sm": 6, "md": 2},
+            col={"xs": 12, "sm": 6, "md": 6, "xl": 2},
         )
         self.add_btn = primary_button("Save Keyword", icon=ft.Icons.ADD_ROUNDED, on_click=self._on_add_keyword)
         self.loading_indicator = build_loading_indicator("Loading keywords...", visible=False)
@@ -128,21 +130,36 @@ class KeywordManagerPage:
                     self.match_mode_dd,
                     self.cities_input,
                     self.interval_input,
-                    ft.Container(col={"xs": 12, "md": 2}, content=self.add_btn),
+                    ft.Container(col={"xs": 12, "sm": 6, "md": 6, "xl": 2}, content=self.add_btn),
                 ],
             ),
         )
 
         list_card = build_section_card(
             title="Saved Keywords",
-            header_right=ft.Row(
-                spacing=8,
+            content=ft.Column(
+                spacing=12,
                 controls=[
-                    ft.Container(width=240, content=self.search_field),
-                    secondary_button("Search", on_click=self._on_refresh),
+                    ft.ResponsiveRow(
+                        spacing=10,
+                        run_spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            self.search_field,
+                            ft.Container(
+                                col={"xs": 12, "sm": 4, "md": 3},
+                                content=ft.Row(
+                                    wrap=True,
+                                    spacing=8,
+                                    alignment=ft.MainAxisAlignment.END,
+                                    controls=[secondary_button("Search", icon=ft.Icons.SEARCH_ROUNDED, on_click=self._on_refresh)],
+                                ),
+                            ),
+                        ],
+                    ),
+                    self.table_host,
                 ],
             ),
-            content=self.table_host,
         )
         self.apply_keywords([])
 
@@ -263,7 +280,7 @@ class KeywordManagerPage:
                 )
             )
         self.table.rows = rows
-        self.table_host.content = ft.Row(scroll=ft.ScrollMode.AUTO, controls=[self.table])
+        self.table_host.content = wrap_responsive_table(self.table, min_width=740)
 
     def _focus_input(self, _e: ft.ControlEvent) -> None:
         if self.page and hasattr(self.kw_input, "focus"):
@@ -355,11 +372,12 @@ class KeywordManagerPage:
 
         dlg = ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=BG_SURFACE,
             shape=ft.RoundedRectangleBorder(radius=RADIUS_XL),
             title=ft.Text(f"Edit Keyword: {item.get('original_keyword')}", size=16, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
             content=ft.Container(
-                width=460,
+                width=responsive_dialog_width(self.page, preferred=460),
                 content=ft.Column(
                     tight=True,
                     spacing=12,
