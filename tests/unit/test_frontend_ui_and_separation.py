@@ -9,7 +9,13 @@ from pathlib import Path
 
 import flet as ft
 
-from frontend.app.main import build_shell
+from frontend.app.main import (
+    DEFAULT_WINDOW_HEIGHT,
+    DEFAULT_WINDOW_WIDTH,
+    MIN_WINDOW_HEIGHT,
+    MIN_WINDOW_WIDTH,
+    build_shell,
+)
 from frontend.components.sidebar import NAV_ITEMS, NavigationSidebar
 from frontend.pages.collect_hub import CollectHubPage
 from frontend.pages.dashboard import DashboardPage
@@ -489,3 +495,70 @@ def test_controls_avoid_expand_false_and_config_persists(tmp_path: Path, monkeyp
     txt = env_file.read_text(encoding="utf-8")
     assert "API_BASE_URL=https://vps.example.com" in txt
     assert "API_KEY=secret123" in txt
+
+
+def test_responsive_window_bounds_fullscreen_and_adaptive_tables() -> None:
+    from types import SimpleNamespace
+
+    from frontend.components.ui_kit import (
+        build_data_table,
+        responsive_dialog_height,
+        responsive_dialog_width,
+        wrap_responsive_table,
+    )
+
+    assert MIN_WINDOW_WIDTH == 900
+    assert MIN_WINDOW_HEIGHT == 620
+    assert DEFAULT_WINDOW_WIDTH >= MIN_WINDOW_WIDTH
+    assert DEFAULT_WINDOW_HEIGHT >= MIN_WINDOW_HEIGHT
+
+    layout, _pages = build_shell(page=None, api=ApiClient(base_url="http://127.0.0.1:8000"))
+    shell_meta = layout.data
+    apply_viewport = shell_meta["apply_viewport_size"]
+    toggle_fullscreen = shell_meta["toggle_fullscreen"]
+    sidebar = shell_meta["sidebar"]
+    content_host = shell_meta["content_host"]
+    state = shell_meta["state"]
+
+    # Minimum size (900x620) collapses sidebar and tightens padding
+    apply_viewport(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+    assert sidebar.collapsed is True
+    assert state.sidebar_collapsed is True
+    assert content_host.padding == ft.Padding.symmetric(horizontal=14, vertical=14)
+
+    # Full-screen / wide desktop (1920x1080) expands sidebar and uses generous padding
+    apply_viewport(1920, 1080)
+    assert sidebar.collapsed is False
+    assert state.sidebar_collapsed is False
+    assert content_host.padding == ft.Padding.symmetric(horizontal=30, vertical=22)
+
+    # Shrinking back down forces compact sidebar even if user pinned expanded
+    sidebar.set_collapsed(False)
+    apply_viewport(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+    assert sidebar.collapsed is True
+
+    # Full-screen toggle updates state & sidebar icon
+    toggle_fullscreen()
+    assert state.is_fullscreen is True
+    assert sidebar.is_fullscreen is True
+    toggle_fullscreen(False)
+    assert state.is_fullscreen is False
+    assert sidebar.is_fullscreen is False
+
+    # Dialog sizing respects both minimum window and full-screen dimensions
+    small_page = SimpleNamespace(width=MIN_WINDOW_WIDTH, height=MIN_WINDOW_HEIGHT)
+    large_page = SimpleNamespace(width=1920, height=1080)
+    assert responsive_dialog_width(small_page, preferred=760) <= 820
+    assert responsive_dialog_height(small_page, preferred=520) <= 440
+    assert responsive_dialog_width(large_page, preferred=760) == 760
+    assert responsive_dialog_height(large_page, preferred=520) == 520
+
+    # Responsive DataTable stretches to card width when wide, keeps min_width when narrow
+    tbl = build_data_table([ft.DataColumn(ft.Text("Title"))])
+    host = wrap_responsive_table(tbl, min_width=700)
+    assert tbl.width == 700.0
+    host.on_size_change(SimpleNamespace(width=1450.0, height=400.0))
+    assert tbl.width == 1448.0
+    host.on_size_change(SimpleNamespace(width=550.0, height=400.0))
+    assert tbl.width == 700.0
+
