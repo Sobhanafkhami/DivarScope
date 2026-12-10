@@ -72,7 +72,7 @@ class DivarAuthService:
         authenticated = bool(
             has_token and effective_status == "authenticated" and (not is_expired or has_refresh)
         )
-        quota_limit = max(1, int(record.daily_quota_limit or 25))
+        quota_limit = max(1, int(record.daily_quota_limit or 200))
         quota_used = max(0, int(record.daily_fetches_used or 0))
         quota_remaining = max(0, quota_limit - quota_used)
 
@@ -348,7 +348,7 @@ class DivarAuthService:
             )
 
         record = await self.session_repo.get_or_create_default(session)
-        quota_limit = max(1, int(record.daily_quota_limit or 25))
+        quota_limit = max(1, int(record.daily_quota_limit or 200))
         quota_used = max(0, int(record.daily_fetches_used or 0))
         quota_remaining = max(0, quota_limit - quota_used)
 
@@ -495,7 +495,7 @@ class DivarAuthService:
             )
 
         updated_used = max(0, int(record.daily_fetches_used or 0))
-        updated_limit = max(1, int(record.daily_quota_limit or 25))
+        updated_limit = max(1, int(record.daily_quota_limit or 200))
         return {
             "listing_id": listing.id,
             "external_id": listing.external_id,

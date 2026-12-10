@@ -19,9 +19,9 @@ class DivarAuthStatusOut(BaseModel):
     has_refresh_token: bool = False
     token_expires_at: Optional[datetime] = None
     is_token_expired: bool = False
-    daily_quota_limit: int = 25
+    daily_quota_limit: int = 200
     daily_fetches_used: int = 0
-    daily_quota_remaining: int = 25
+    daily_quota_remaining: int = 200
     quota_reset_date: Optional[str] = None
     total_fetches: int = 0
     last_verified_at: Optional[datetime] = None
@@ -76,8 +76,8 @@ class ListingContactFetchResponse(BaseModel):
     already_cached: bool = False
     message: str
     daily_fetches_used: int = 0
-    daily_quota_limit: int = 25
-    daily_quota_remaining: int = 25
+    daily_quota_limit: int = 200
+    daily_quota_remaining: int = 200
 
 
 class ContactQueueRequest(BaseModel):
@@ -150,8 +150,8 @@ class ContactQueueStatusResponse(BaseModel):
     started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None
     daily_fetches_used: int = 0
-    daily_quota_limit: int = 25
-    daily_quota_remaining: int = 25
+    daily_quota_limit: int = 200
+    daily_quota_remaining: int = 200
     recent_events: list[ContactQueueEventOut] = Field(default_factory=list)
 
 

@@ -35,7 +35,7 @@ class DivarSession(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    daily_quota_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=25)
+    daily_quota_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=200)
     daily_fetches_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     quota_reset_date: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     total_fetches: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
