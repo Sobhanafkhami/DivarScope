@@ -20,7 +20,7 @@ from frontend.components.ui_kit import (
 )
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.state.app_state import AppState
-from frontend.theme.tokens import TEXT_MUTED, show_toast
+from frontend.theme.tokens import COLOR_WARNING, TEXT_MUTED, show_toast
 
 
 class CreateJobPage:
@@ -94,16 +94,25 @@ class CreateJobPage:
             on_change=self._on_collect_phones_toggle,
         )
         self.max_contacts_field = styled_text_field(
-            "Max Phone Lookups / Job (1–25)",
+            "Max Phone Lookups / Job (1–200)",
             value="10",
-            helper="Hard cap: 25 per job",
+            helper="Hard cap: 200 per job",
             col={"xs": 6, "md": 4},
+            on_change=self._update_contact_warning,
         )
         self.contact_delay_field = styled_text_field(
             "Contact Lookup Delay (sec)",
             value="5.0",
             helper="Min 4.0s polite floor",
             col={"xs": 6, "md": 4},
+            on_change=self._update_contact_warning,
+        )
+        self.contact_warning = ft.Text(
+            "",
+            size=12,
+            color=COLOR_WARNING,
+            weight=ft.FontWeight.W_600,
+            visible=False,
         )
         self.max_contacts_field.disabled = True
         self.contact_delay_field.disabled = True
@@ -183,7 +192,7 @@ class CreateJobPage:
 
         contacts_card = build_section_card(
             title="4. Optional: Divar Seller Phone Collection",
-            subtitle="Strictly opt-in, rate-limited (>=4s), count-capped (<=25/job), and halts immediately on 401/403/429 or CAPTCHA",
+            subtitle="Strictly opt-in, rate-limited (>=4s), count-capped (<=200/job), and halts immediately on 401/403/429 or CAPTCHA",
             header_right=secondary_button(
                 "Divar Account",
                 icon=ft.Icons.ACCOUNT_CIRCLE_OUTLINED,
@@ -194,6 +203,7 @@ class CreateJobPage:
                 controls=[
                     self.collect_phones_cb,
                     self.divar_auth_hint,
+                    self.contact_warning,
                     ft.ResponsiveRow(
                         spacing=12,
                         run_spacing=10,
@@ -210,10 +220,38 @@ class CreateJobPage:
             controls=[header, self.error_slot, info_banner, kw_card, src_card, opts_card, contacts_card],
         )
 
+    HIGH_VOLUME_CONTACTS = 50
+    SAFE_CONTACT_DELAY_SEC = 20.0
+
+    def _contact_warning_text(self) -> str | None:
+        """Return a warning when many lookups are paired with a short delay."""
+        if not self.collect_phones_cb.value:
+            return None
+        try:
+            mc = int((self.max_contacts_field.value or "").strip())
+            cd = float((self.contact_delay_field.value or "").strip())
+        except ValueError:
+            return None
+        if mc > self.HIGH_VOLUME_CONTACTS and cd < self.SAFE_CONTACT_DELAY_SEC:
+            return (
+                f"⚠ Warning: {mc} lookups is a high volume (over {self.HIGH_VOLUME_CONTACTS}). "
+                f"Increase the Contact Lookup Delay to {int(self.SAFE_CONTACT_DELAY_SEC)} seconds or more "
+                "to reduce the risk of Divar rate-limiting or blocking your account."
+            )
+        return None
+
+    def _update_contact_warning(self, _e: ft.ControlEvent | None = None) -> None:
+        msg = self._contact_warning_text()
+        self.contact_warning.value = msg or ""
+        self.contact_warning.visible = bool(msg)
+        if self.page:
+            self.page.update()
+
     def _on_collect_phones_toggle(self, _e: ft.ControlEvent | None = None) -> None:
         enabled = bool(self.collect_phones_cb.value)
         self.max_contacts_field.disabled = not enabled
         self.contact_delay_field.disabled = not enabled
+        self._update_contact_warning()
         if self.page:
             self.page.update()
 
@@ -304,10 +342,10 @@ class CreateJobPage:
         if self.collect_phones_cb.value:
             try:
                 mc = int((self.max_contacts_field.value or "").strip())
-                if not (1 <= mc <= 25):
+                if not (1 <= mc <= 200):
                     raise ValueError
             except ValueError:
-                self.max_contacts_field.error = "1–25"
+                self.max_contacts_field.error = "1–200"
                 ok = False
             try:
                 cd = float((self.contact_delay_field.value or "").strip())
@@ -348,6 +386,9 @@ class CreateJobPage:
             if self.page:
                 self.page.update()
             return
+        warn = self._contact_warning_text()
+        if warn:
+            show_toast(self.page, warn, is_error=True)
         try:
             res = await self.api.start_crawler(self.build_start_payload())
             self.state.selected_job_id = res.get("job_id")

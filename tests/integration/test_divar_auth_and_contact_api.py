@@ -238,8 +238,8 @@ async def test_divar_otp_flow_single_fetch_queue_and_export(
         # Raw JWT must NEVER be leaked in status payload
         assert access_jwt not in json.dumps(body_ok)
 
-        # 3. Update daily safety quota (1..50) and reject out-of-bounds
-        r_q_bad = await client.patch("/api/v1/divar-auth/settings", json={"daily_quota_limit": 99})
+        # 3. Update daily safety quota (1..200) and reject out-of-bounds
+        r_q_bad = await client.patch("/api/v1/divar-auth/settings", json={"daily_quota_limit": 999})
         assert r_q_bad.status_code == 422
         r_q_ok = await client.patch("/api/v1/divar-auth/settings", json={"daily_quota_limit": 20})
         assert r_q_ok.status_code == 200

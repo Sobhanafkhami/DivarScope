@@ -98,7 +98,7 @@ async def update_divar_auth_settings(
     db: AsyncSession = Depends(get_db),
     service: DivarAuthService = Depends(get_divar_auth_service),
 ) -> dict:
-    """Update the daily contact lookup safety cap (1..50)."""
+    """Update the daily contact lookup safety cap (1..200)."""
     return await service.update_settings(db, daily_quota_limit=payload.daily_quota_limit)
 
 

@@ -139,9 +139,9 @@ class DivarAccountPage:
 
         # --- Daily Safety Quota Settings ---
         self.quota_limit_field = styled_text_field(
-            "Daily Safety Quota (1–50)",
+            "Daily Safety Quota (1–200)",
             value="25",
-            helper="Hard ceiling is 50/day; resets daily at 00:00 Tehran time.",
+            helper="Hard ceiling is 200/day; resets daily at 00:00 Tehran time.",
             width=240,
             keyboard_type=ft.KeyboardType.NUMBER,
         )
@@ -159,7 +159,7 @@ class DivarAccountPage:
             on_select=self._on_queue_mode_change,
         )
         self.queue_max_field = styled_text_field(
-            "Max Items This Run (1–25)",
+            "Max Items This Run (1–200)",
             value="10",
             keyboard_type=ft.KeyboardType.NUMBER,
             col={"xs": 6, "md": 4},
@@ -548,11 +548,11 @@ class DivarAccountPage:
         raw = (self.quota_limit_field.value or "").strip()
         try:
             val = int(raw)
-            if not (1 <= val <= 50):
+            if not (1 <= val <= 200):
                 raise ValueError
             return val
         except ValueError:
-            self.quota_limit_field.error = "Enter an integer between 1 and 50."
+            self.quota_limit_field.error = "Enter an integer between 1 and 200."
             return None
 
     def build_queue_payload(self) -> dict[str, Any] | None:
@@ -564,10 +564,10 @@ class DivarAccountPage:
 
         try:
             max_items = int((self.queue_max_field.value or "10").strip())
-            if not (1 <= max_items <= 25):
+            if not (1 <= max_items <= 200):
                 raise ValueError
         except ValueError:
-            self.queue_max_field.error = "1–25"
+            self.queue_max_field.error = "1–200"
             max_items = 10
             ok = False
 

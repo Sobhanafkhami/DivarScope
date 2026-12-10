@@ -215,7 +215,7 @@ def test_all_thirteen_screens_instantiate_and_render_mock_data() -> None:
     assert account_pg.logout_btn.disabled is False
     account_pg.quota_limit_field.value = "30"
     assert account_pg.validate_quota_input() == 30
-    account_pg.quota_limit_field.value = "99"
+    account_pg.quota_limit_field.value = "999"
     assert account_pg.validate_quota_input() is None
     account_pg.queue_mode_dd.value = "filtered"
     account_pg._on_queue_mode_change()

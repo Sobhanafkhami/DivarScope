@@ -63,7 +63,7 @@ class DivarTokenImportIn(BaseModel):
 
 
 class DivarAuthSettingsIn(BaseModel):
-    daily_quota_limit: int = Field(..., ge=1, le=50)
+    daily_quota_limit: int = Field(..., ge=1, le=200)
 
 
 class ListingContactFetchResponse(BaseModel):
@@ -84,7 +84,7 @@ class ContactQueueRequest(BaseModel):
     """Universal category-agnostic request payload for previewing or starting a contact lookup queue."""
 
     mode: Literal["all_unfetched", "filtered"] = Field(default="all_unfetched")
-    max_items: int = Field(default=10, ge=1, le=25)
+    max_items: int = Field(default=10, ge=1, le=200)
     delay_sec: float = Field(default=15.0, ge=4.0, le=120.0)
     skip_unavailable: bool = Field(default=True)
     # Universal filters (used when mode == "filtered")
