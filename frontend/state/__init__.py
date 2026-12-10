@@ -1,1 +1,1 @@
-"""Shared frontend UI state across all 12 desktop screens."""
+"""Shared frontend UI state across the 5 desktop navigation hubs."""

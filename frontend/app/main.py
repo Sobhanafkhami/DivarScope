@@ -1,4 +1,4 @@
-"""Independent 13-screen Flet Desktop Studio entrypoint for DivarScope Universal Crawler."""
+"""Independent 5-hub Flet Desktop Studio entrypoint for DivarScope."""
 
 from __future__ import annotations
 
@@ -6,56 +6,50 @@ import flet as ft
 
 from frontend.components.sidebar import NavigationSidebar
 from frontend.components.ui_kit import build_callout_banner, secondary_button
-from frontend.pages.crawler_monitor import CrawlerMonitorPage
-from frontend.pages.create_job import CreateJobPage
+from frontend.pages.collect_hub import CollectHubPage
 from frontend.pages.dashboard import DashboardPage
-from frontend.pages.data_quality import DataQualityPage
-from frontend.pages.divar_account import DivarAccountPage
-from frontend.pages.export_center import ExportCenterPage
-from frontend.pages.historical_changes import HistoricalChangesPage
-from frontend.pages.keyword_manager import KeywordManagerPage
-from frontend.pages.listing_details import ListingDetailsPage
-from frontend.pages.listings_explorer import ListingsExplorerPage
-from frontend.pages.settings import SettingsPage
-from frontend.pages.source_management import SourceManagementPage
-from frontend.pages.statistics_analytics import StatisticsAnalyticsPage
+from frontend.pages.insights import InsightsPage
+from frontend.pages.listings_hub import ListingsHubPage
+from frontend.pages.settings_hub import SettingsHubPage
 from frontend.services.api_client import ApiClient, ApiClientError
 from frontend.services.client_config import load_frontend_env
-from frontend.state.app_state import AppState
+from frontend.state.app_state import (
+    COLLECT_LIVE,
+    SETTINGS_APP,
+    SETTINGS_DIVAR,
+    TAB_COLLECT,
+    TAB_HOME,
+    TAB_INSIGHTS,
+    TAB_LISTINGS,
+    TAB_SETTINGS,
+    AppState,
+)
 from frontend.theme.tokens import BG_PRIMARY, build_app_theme
 
 
 def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.Row, list]:
-    """Build the full 13-screen navigation shell (testable with page=None)."""
+    """Build the streamlined 5-hub navigation shell (headless-testable with page=None)."""
     client = api or ApiClient()
     state = AppState()
 
     def _on_settings_saved() -> None:
         sidebar.set_backend_host(client.base_url)
-        export_page: ExportCenterPage = pages[10]  # type: ignore[assignment]
-        export_page.output_dir_field.value = state.export_dir
+        listings_hub: ListingsHubPage = pages[TAB_LISTINGS]  # type: ignore[assignment]
+        listings_hub.export_dialog.output_dir_field.value = state.export_dir
 
-    # Ordered to match NAV_ITEMS indices (0..12)
+    # Ordered to match NAV_ITEMS indices (0..4)
     pages = [
-        DashboardPage(client, state),             # 0: Dashboard
-        StatisticsAnalyticsPage(client, state),   # 1: Statistics & Analytics
-        KeywordManagerPage(client, state),        # 2: Keyword Manager
-        CreateJobPage(client, state),             # 3: Create Collection Job
-        CrawlerMonitorPage(client, state),        # 4: Crawler Monitor
-        SourceManagementPage(client, state),      # 5: Source Management
-        ListingsExplorerPage(client, state),      # 6: Listings Explorer
-        ListingDetailsPage(client, state),        # 7: Listing Details
-        HistoricalChangesPage(client, state),     # 8: Historical Changes
-        DataQualityPage(client, state),           # 9: Data Quality
-        ExportCenterPage(client, state),          # 10: Export Center
-        DivarAccountPage(client, state),          # 11: Divar Account & Contacts
-        SettingsPage(client, state, on_settings_saved=_on_settings_saved),  # 12: Settings
+        DashboardPage(client, state),                                        # 0: Home
+        CollectHubPage(client, state),                                       # 1: Collect
+        ListingsHubPage(client, state),                                      # 2: Listings
+        InsightsPage(client, state),                                         # 3: Insights
+        SettingsHubPage(client, state, on_settings_saved=_on_settings_saved),  # 4: Connections & Settings
     ]
     for p in pages:
         p.page = page
 
     content_host = ft.Container(
-        content=pages[0].root,
+        content=pages[TAB_HOME].root,
         expand=True,
         padding=ft.Padding.symmetric(horizontal=26, vertical=22),
     )
@@ -100,6 +94,8 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
         on_select=lambda idx: switch_tab(idx),
         on_retry_health=_trigger_health_retry,
         on_toggle_collapse=_on_sidebar_toggle,
+        on_open_crawl_status=lambda: switch_tab(TAB_COLLECT, COLLECT_LIVE),
+        on_open_divar_account=lambda: switch_tab(TAB_SETTINGS, SETTINGS_DIVAR),
         backend_host=client.base_url,
     )
 
@@ -111,15 +107,19 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
         if state.backend_online is False:
             offline_banner_host.visible = True
             offline_banner_host.content = build_callout_banner(
-                title="FastAPI Backend Unreachable",
-                message=f"Cannot reach API at {client.base_url}. Start the backend service or update URL in Settings.",
+                title="Server Offline",
+                message=f"Cannot reach DivarScope backend at {client.base_url}. Start the server or update the URL in App Settings.",
                 variant="error",
                 icon=ft.Icons.CLOUD_OFF_ROUNDED,
                 action=ft.Row(
                     spacing=8,
                     tight=True,
                     controls=[
-                        secondary_button("Settings", icon=ft.Icons.SETTINGS_OUTLINED, on_click=lambda _e: switch_tab(12)),
+                        secondary_button(
+                            "App Settings",
+                            icon=ft.Icons.SETTINGS_OUTLINED,
+                            on_click=lambda _e: switch_tab(TAB_SETTINGS, SETTINGS_APP),
+                        ),
                         secondary_button("Retry", icon=ft.Icons.REFRESH_ROUNDED, on_click=_trigger_health_retry),
                     ],
                 ),
@@ -129,22 +129,35 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
 
     state.on_status_change = _sync_shell_status
 
-    def switch_tab(idx: int) -> None:
+    def switch_tab(idx: int, sub_tab: int | None = None) -> None:
         if not (0 <= idx < len(pages)):
             return
         state.active_tab_index = idx
         sidebar.set_active(idx)
         content_host.content = pages[idx].root
 
-        monitor_page: CrawlerMonitorPage = pages[4]  # type: ignore[assignment]
-        if idx == 4:
-            monitor_page.start_polling()
+        collect_hub: CollectHubPage = pages[TAB_COLLECT]  # type: ignore[assignment]
+        if idx == TAB_COLLECT:
+            if sub_tab is not None:
+                collect_hub.set_sub_tab(sub_tab)
+            collect_hub.on_hub_enter()
         else:
-            monitor_page.stop_polling()
+            collect_hub.on_hub_leave()
 
-        account_page: DivarAccountPage = pages[11]  # type: ignore[assignment]
-        if idx != 11:
-            account_page.stop_polling()
+        if idx == TAB_LISTINGS and sub_tab is not None:
+            listings_hub: ListingsHubPage = pages[TAB_LISTINGS]  # type: ignore[assignment]
+            listings_hub.set_sub_tab(sub_tab)
+
+        if idx == TAB_INSIGHTS and sub_tab is not None:
+            insights_hub: InsightsPage = pages[TAB_INSIGHTS]  # type: ignore[assignment]
+            insights_hub.set_sub_tab(sub_tab)
+
+        settings_hub: SettingsHubPage = pages[TAB_SETTINGS]  # type: ignore[assignment]
+        if idx == TAB_SETTINGS:
+            if sub_tab is not None:
+                settings_hub.set_sub_tab(sub_tab)
+        else:
+            settings_hub.on_hub_leave()
 
         if page is not None:
             page.run_task(pages[idx].refresh)
@@ -152,11 +165,15 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
 
     def open_listing(listing_id: int) -> None:
         state.selected_listing_id = listing_id
-        switch_tab(7)
+        switch_tab(TAB_LISTINGS)
+        listings_hub: ListingsHubPage = pages[TAB_LISTINGS]  # type: ignore[assignment]
+        listings_hub.open_inspector(listing_id, initial_tab=0)
 
     def open_history(listing_id: int) -> None:
         state.selected_listing_id = listing_id
-        switch_tab(8)
+        switch_tab(TAB_LISTINGS)
+        listings_hub: ListingsHubPage = pages[TAB_LISTINGS]  # type: ignore[assignment]
+        listings_hub.open_inspector(listing_id, initial_tab=1)
 
     state.on_navigate = switch_tab
     state.on_open_listing = open_listing
@@ -184,7 +201,7 @@ def build_shell(page: ft.Page | None, api: ApiClient | None = None) -> tuple[ft.
 async def main(page: ft.Page) -> None:
     """Flet desktop entrypoint."""
     load_frontend_env()
-    page.title = "DivarScope — Universal Multi-Source Classifieds Studio"
+    page.title = "DivarScope — Ad Explorer & Collector"
     page.theme = build_app_theme()
     page.dark_theme = build_app_theme()
     page.theme_mode = ft.ThemeMode.DARK
