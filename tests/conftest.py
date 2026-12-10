@@ -29,11 +29,13 @@ from backend.app.crawler.adapters.base import (
 from backend.app.crawler.adapters.divar import DivarSourceAdapter
 from backend.app.crawler.adapters.registry import SourceRegistry
 from backend.app.crawler.scheduler.auto_scheduler import KeywordAutoScheduler
+from backend.app.crawler.scheduler.contact_queue import ContactQueueManager
 from backend.app.crawler.scheduler.worker import CrawlerWorkerManager
 from backend.app.database.base import Base
 from backend.app.database.seed import seed_sources
 from backend.app.database.session import get_db
 from backend.app.main import create_app
+from backend.app.services.divar_auth_service import DivarAuthService
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "divar"
 
@@ -293,10 +295,23 @@ async def api_client(
 
     app = create_app()
     test_settings = Settings(CRAWLER_MIN_DELAY_SEC=2.0, CRAWLER_DEFAULT_DELAY_SEC=2.5)
-    worker = CrawlerWorkerManager(test_db_factory, registry=registry, settings=test_settings)
+    auth_service = DivarAuthService(settings=test_settings)
+    worker = CrawlerWorkerManager(
+        test_db_factory,
+        registry=registry,
+        settings=test_settings,
+        divar_auth_service=auth_service,
+    )
+    contact_queue = ContactQueueManager(
+        test_db_factory,
+        divar_auth_service=auth_service,
+        settings=test_settings,
+    )
     scheduler = KeywordAutoScheduler(test_db_factory, worker, tick_interval_sec=60.0)
     app.state.source_registry = registry
+    app.state.divar_auth_service = auth_service
     app.state.worker_manager = worker
+    app.state.contact_queue_manager = contact_queue
     app.state.auto_scheduler = scheduler
 
     async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
@@ -313,4 +328,5 @@ async def api_client(
         yield client, worker, registry
 
     await scheduler.stop()
+    await contact_queue.shutdown()
     await worker.shutdown()

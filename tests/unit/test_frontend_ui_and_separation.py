@@ -10,6 +10,7 @@ from frontend.pages.crawler_monitor import CrawlerMonitorPage
 from frontend.pages.create_job import CreateJobPage
 from frontend.pages.dashboard import DashboardPage
 from frontend.pages.data_quality import DataQualityPage
+from frontend.pages.divar_account import DivarAccountPage
 from frontend.pages.export_center import ExportCenterPage
 from frontend.pages.historical_changes import HistoricalChangesPage
 from frontend.pages.keyword_manager import KeywordManagerPage
@@ -40,11 +41,11 @@ def test_frontend_has_zero_backend_or_crawler_imports() -> None:
                 assert not node.module.startswith("bs4"), f"Illegal scraper import in {py_file}"
 
 
-def test_all_twelve_screens_instantiate_and_render_mock_data() -> None:
+def test_all_thirteen_screens_instantiate_and_render_mock_data() -> None:
     api = ApiClient(base_url="http://127.0.0.1:8000")
     layout, pages = build_shell(page=None, api=api)
     assert layout is not None
-    assert len(pages) == 12
+    assert len(pages) == 13
 
     # 1. Dashboard
     dash: DashboardPage = pages[0]
@@ -185,13 +186,48 @@ def test_all_twelve_screens_instantiate_and_render_mock_data() -> None:
     export_pg.tier_dd.value = "complete"
     export_pg._on_tier_change()
     assert export_pg.include_history_cb.disabled is False
+    export_pg.include_contacts_cb.value = True
+    assert export_pg.build_export_payload()["include_contacts"] is True
     export_pg.apply_preview(
-        {"format": "parquet", "tier": "complete", "row_count": 25, "columns": ["id", "title", "attributes"], "missing_value_stats": [{"column": "title", "missing_count": 0, "missing_percent": 0.0}], "estimated_file_size_bytes": 4096}
+        {"format": "parquet", "tier": "complete", "row_count": 25, "columns": ["id", "title", "contact_phone", "attributes"], "missing_value_stats": [{"column": "title", "missing_count": 0, "missing_percent": 0.0}], "estimated_file_size_bytes": 4096}
     )
     assert "25" in export_pg.preview_summary.value
 
-    # 12. Settings
-    settings_pg: SettingsPage = pages[11]
+    # 12. Divar Account & Universal Contact Queue
+    account_pg: DivarAccountPage = pages[11]
+    account_pg.apply_session(
+        {
+            "authenticated": True,
+            "status": "authenticated",
+            "auth_method": "otp",
+            "phone_masked": "0912***6789",
+            "token_preview": "eyJhbGciOi...abcdef",
+            "has_pending_otp": False,
+            "has_refresh_token": True,
+            "daily_quota_limit": 25,
+            "daily_fetches_used": 3,
+            "daily_quota_remaining": 22,
+            "quota_reset_date": "2026-12-10",
+            "total_fetches": 12,
+            "status_message": "Connected via OTP.",
+        }
+    )
+    assert account_pg.logout_btn.disabled is False
+    account_pg.quota_limit_field.value = "30"
+    assert account_pg.validate_quota_input() == 30
+    account_pg.quota_limit_field.value = "99"
+    assert account_pg.validate_quota_input() is None
+    account_pg.queue_mode_dd.value = "filtered"
+    account_pg._on_queue_mode_change()
+    assert account_pg.queue_filters_container.visible is True
+    account_pg.q_category_field.value = "موبایل"
+    q_payload = account_pg.build_queue_payload()
+    assert q_payload is not None
+    assert q_payload["category"] == "موبایل"
+    assert q_payload["max_items"] == 10
+
+    # 13. Settings
+    settings_pg: SettingsPage = pages[12]
     settings_pg.apply_health({"status": "ok", "database": "connected", "worker_state": "idle", "scheduler_running": True, "registered_sources": ["divar"], "version": "1.0.0"})
     assert "connected" in settings_pg.health_details_text.value
 
