@@ -1,6 +1,6 @@
 """Raise default daily phone lookup quota in divar_sessions to 200.
 
-Revision ID: 0003_raise_daily_quota_default_to_200
+Revision ID: 0003_daily_quota_default_200
 Revises: 0002_divar_auth_and_contacts
 Create Date: 2026-12-10 22:22:00
 """
@@ -12,7 +12,7 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0003_raise_daily_quota_default_to_200"
+revision: str = "0003_daily_quota_default_200"
 down_revision: Union[str, None] = "0002_divar_auth_and_contacts"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

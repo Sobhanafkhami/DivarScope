@@ -16,7 +16,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_alembic_upgrade_downgrade_roundtrip(tmp_path: Path) -> None:
-    """Verify Alembic migrations run cleanly from empty DB -> head -> base -> head."""
+    """Verify Alembic revision IDs fit PostgreSQL VARCHAR(32) and roundtrip cleanly."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    script_dir = ScriptDirectory.from_config(Config(str(PROJECT_ROOT / "alembic.ini")))
+    for rev in script_dir.walk_revisions():
+        assert len(rev.revision) <= 32, f"Alembic revision '{rev.revision}' exceeds 32 chars for VARCHAR(32)"
+
     db_file = tmp_path / "alembic_e2e.sqlite"
     env = os.environ.copy()
     env["DATABASE_URL_SYNC"] = f"sqlite:///{db_file.as_posix()}"
