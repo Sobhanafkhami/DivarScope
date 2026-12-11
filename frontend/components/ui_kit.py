@@ -386,6 +386,9 @@ def styled_dropdown(
     expand: bool | int | None = None,
     col: dict | int | None = None,
     on_select: Callable | None = None,
+    menu_height: int | float | None = 340,
+    helper_text: str | None = None,
+    enable_filter: bool = False,
 ) -> ft.Dropdown:
     kwargs: dict[str, Any] = {
         "label": label,
@@ -394,6 +397,9 @@ def styled_dropdown(
         "width": width,
         "expand": expand if expand else None,
         "on_select": on_select,
+        "menu_height": menu_height,
+        "helper_text": helper_text,
+        "enable_filter": enable_filter,
         "dense": True,
         "filled": True,
         "fill_color": BG_INPUT,
@@ -407,6 +413,7 @@ def styled_dropdown(
         "text_size": 13,
         "text_style": ft.TextStyle(size=13, color=TEXT_PRIMARY),
         "label_style": ft.TextStyle(size=12, color=TEXT_SECONDARY),
+        "helper_style": ft.TextStyle(size=11, color=TEXT_MUTED),
         "menu_style": ft.MenuStyle(
             bgcolor=BG_ELEVATED,
             side=ft.BorderSide(1, BORDER_DEFAULT),
@@ -416,6 +423,7 @@ def styled_dropdown(
     }
     if col is not None:
         kwargs["col"] = col
+        kwargs["expanded_insets"] = ft.Padding.zero()
     return ft.Dropdown(**kwargs)
 
 

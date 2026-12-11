@@ -110,9 +110,28 @@ def test_five_hub_shell_instantiates_and_renders_all_flows() -> None:
         sources=[{"code": "divar", "display_name": "Divar.ir", "is_enabled": True}],
         keywords=[{"id": 1, "original_keyword": "iPhone 15", "is_enabled": True}],
     )
+    assert create_page.province_dd.value == "tehran"
+    assert create_page.city_dd.value == "tehran"
+    assert create_page.custom_city_host.visible is False
+    create_page.select_province("fars")
+    assert create_page.city_dd.value == "shiraz"
+    assert create_page.build_start_payload()["cities"] == ["shiraz"]
+    create_page.select_province("all")
+    assert len(create_page.city_dd.options) >= 22
+    create_page.select_city_preset("all")
+    assert create_page.province_dd.value == "all"
+    assert create_page.city_dd.value == "all"
+    assert create_page.build_start_payload()["cities"] == ["all"]
+    create_page.select_city("custom")
+    assert create_page.custom_city_host.visible is True
+    create_page.cities_field.value = "tehran, karaj"
+    assert create_page.build_start_payload()["cities"] == ["tehran", "karaj"]
+
     create_page.toggle_saved_keyword(1)
     create_page.keywords_field.value = "iPhone 15 Pro Max\nپراید ۱۳۱"
     create_page.select_city_preset("mashhad")
+    assert create_page.province_dd.value == "khorasan-razavi"
+    assert create_page.city_dd.value == "mashhad"
     create_page.select_speed_preset("safe")
     assert create_page.validate_form() is True
     payload = create_page.build_start_payload()

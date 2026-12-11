@@ -65,6 +65,44 @@ CITY_PRESETS: tuple[tuple[str, str], ...] = (
     ("All Cities", "all"),
 )
 
+# (province_key, display_label, tuple_of_(city_label, city_slug))
+IRAN_PROVINCES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
+    ("all", "All Provinces — همه استان‌ها", ()),
+    ("tehran", "Tehran — تهران", (("Tehran — تهران", "tehran"),)),
+    ("alborz", "Alborz — البرز", (("Karaj — کرج", "karaj"),)),
+    ("khorasan-razavi", "Khorasan Razavi — خراسان رضوی", (("Mashhad — مشهد", "mashhad"),)),
+    ("isfahan", "Isfahan — اصفهان", (("Isfahan — اصفهان", "isfahan"),)),
+    ("east-azerbaijan", "East Azerbaijan — آذربایجان شرقی", (("Tabriz — تبریز", "tabriz"),)),
+    ("fars", "Fars — فارس", (("Shiraz — شیراز", "shiraz"),)),
+    ("khuzestan", "Khuzestan — خوزستان", (("Ahvaz — اهواز", "ahvaz"),)),
+    ("qom", "Qom — قم", (("Qom — قم", "qom"),)),
+    ("kermanshah", "Kermanshah — کرمانشاه", (("Kermanshah — کرمانشاه", "kermanshah"),)),
+    ("west-azerbaijan", "West Azerbaijan — آذربایجان غربی", (("Urmia — ارومیه", "urmia"),)),
+    ("gilan", "Gilan — گیلان", (("Rasht — رشت", "rasht"),)),
+    ("sistan-baluchestan", "Sistan & Baluchestan — سیستان و بلوچستان", (("Zahedan — زاهدان", "zahedan"),)),
+    ("hamadan", "Hamadan — همدان", (("Hamadan — همدان", "hamadan"),)),
+    ("kerman", "Kerman — کرمان", (("Kerman — کرمان", "kerman"),)),
+    ("yazd", "Yazd — یزد", (("Yazd — یزد", "yazd"),)),
+    ("ardabil", "Ardabil — اردبیل", (("Ardabil — اردبیل", "ardabil"),)),
+    ("hormozgan", "Hormozgan — هرمزگان", (("Bandar Abbas — بندرعباس", "bandar-abbas"),)),
+    ("markazi", "Markazi — مرکزی", (("Arak — اراک", "arak"),)),
+    ("zanjan", "Zanjan — زنجان", (("Zanjan — زنجان", "zanjan"),)),
+    ("mazandaran", "Mazandaran — مازندران", (("Sari — ساری", "sari"),)),
+    ("qazvin", "Qazvin — قزوین", (("Qazvin — قزوین", "qazvin"),)),
+)
+
+PROVINCE_CITIES_MAP: dict[str, tuple[tuple[str, str], ...]] = {
+    prov_key: cities for prov_key, _label, cities in IRAN_PROVINCES if prov_key != "all"
+}
+
+ALL_IRAN_CITIES: tuple[tuple[str, str], ...] = tuple(
+    city for _prov_key, _label, cities in IRAN_PROVINCES for city in cities
+)
+
+CITY_TO_PROVINCE: dict[str, str] = {
+    slug: prov_key for prov_key, cities in PROVINCE_CITIES_MAP.items() for _label, slug in cities
+}
+
 
 class CreateJobPage:
     """Simple-by-default collection launcher with presets, chips, and collapsible Advanced Options."""
@@ -96,11 +134,37 @@ class CreateJobPage:
         self._saved_keywords: list[dict[str, Any]] = []
         self.saved_kw_chips_wrap = ft.Row(wrap=True, spacing=8, run_spacing=8)
 
+        self.province_dd = styled_dropdown(
+            "Province — استان",
+            value="tehran",
+            options=[ft.dropdown.Option(key, label) for key, label, _cities in IRAN_PROVINCES],
+            col={"xs": 12, "sm": 6},
+            on_select=self._on_province_change,
+            menu_height=340,
+            helper_text="Filter cities by province or choose All Provinces",
+        )
+        self.city_dd = styled_dropdown(
+            "City — شهر",
+            value="tehran",
+            options=[
+                ft.dropdown.Option("tehran", "Tehran — تهران"),
+                ft.dropdown.Option("custom", "Custom / Multiple Cities..."),
+            ],
+            col={"xs": 12, "sm": 6},
+            on_select=self._on_city_change,
+            menu_height=340,
+            helper_text="Ready Divar cities, or Custom for slugs / IDs",
+        )
         self.cities_field = styled_text_field(
-            "City (Optional)",
+            "Custom City Slugs / IDs",
             value="tehran",
             hint_text="tehran, mashhad or all",
-            helper="Pick a quick city above or type any city slug",
+            helper="Comma-separated city slugs or numeric Divar city IDs",
+        )
+        self.custom_city_host = ft.Container(
+            visible=False,
+            padding=ft.Padding.only(top=10),
+            content=self.cities_field,
         )
         self.city_chips_wrap = ft.Row(wrap=True, spacing=8, run_spacing=8)
 
@@ -263,26 +327,39 @@ class CreateJobPage:
                 ],
             ),
             content=ft.Column(
-                spacing=16,
+                spacing=20,
                 controls=[
                     self.keywords_field,
                     ft.Column(
-                        spacing=6,
+                        spacing=8,
                         controls=[
                             ft.Text("Saved Keywords (click to include):", size=12, color=TEXT_SECONDARY),
                             self.saved_kw_chips_wrap,
                         ],
                     ),
                     ft.Column(
-                        spacing=8,
+                        spacing=10,
                         controls=[
-                            ft.Text("City Quick Presets:", size=12, color=TEXT_SECONDARY),
+                            ft.Text("Location (Quick Presets, Province & City):", size=12, color=TEXT_SECONDARY),
                             self.city_chips_wrap,
-                            self.cities_field,
+                            ft.Container(
+                                padding=ft.Padding.only(top=14),
+                                content=ft.Column(
+                                    spacing=8,
+                                    controls=[
+                                        ft.ResponsiveRow(
+                                            spacing=12,
+                                            run_spacing=14,
+                                            controls=[self.province_dd, self.city_dd],
+                                        ),
+                                        self.custom_city_host,
+                                    ],
+                                ),
+                            ),
                         ],
                     ),
                     ft.Column(
-                        spacing=8,
+                        spacing=10,
                         controls=[
                             ft.Text("Crawl Speed & Safety:", size=12, color=TEXT_SECONDARY),
                             self.speed_chips_wrap,
@@ -341,6 +418,81 @@ class CreateJobPage:
         if self.page:
             self.page.update()
 
+    def _city_options_for_province(self, province_key: str) -> list[ft.dropdown.Option]:
+        if province_key == "all":
+            opts = [ft.dropdown.Option("all", "All Major Cities — همه شهرها")]
+            opts.extend(ft.dropdown.Option(slug, label) for label, slug in ALL_IRAN_CITIES)
+        else:
+            prov_cities = PROVINCE_CITIES_MAP.get(province_key, ())
+            opts = [ft.dropdown.Option(slug, label) for label, slug in prov_cities]
+        opts.append(ft.dropdown.Option("custom", "Custom / Multiple Cities..."))
+        return opts
+
+    def select_province(self, province_key: str) -> None:
+        valid_keys = {k for k, _lbl, _c in IRAN_PROVINCES}
+        key = province_key if province_key in valid_keys else "all"
+        self.province_dd.value = key
+        options = self._city_options_for_province(key)
+        self.city_dd.options = options
+
+        if key == "all":
+            current_city = (self.city_dd.value or "").strip().lower()
+            valid_cities = {opt.key for opt in options}
+            target_city = current_city if current_city in valid_cities else "all"
+        else:
+            prov_cities = PROVINCE_CITIES_MAP.get(key, ())
+            target_city = prov_cities[0][1] if prov_cities else "all"
+
+        self.city_dd.value = target_city
+        if target_city == "custom":
+            self.custom_city_host.visible = True
+        else:
+            self.custom_city_host.visible = False
+            self.cities_field.value = target_city
+        self._rebuild_city_chips()
+        if self.page:
+            self.page.update()
+
+    def select_city(self, city_slug: str) -> None:
+        slug = (city_slug or "").strip().lower() or "tehran"
+        if slug == "custom":
+            self.city_dd.value = "custom"
+            self.custom_city_host.visible = True
+            if (self.cities_field.value or "").strip().lower() in {"", "custom"}:
+                self.cities_field.value = "tehran"
+        elif slug == "all":
+            self.province_dd.value = "all"
+            self.city_dd.options = self._city_options_for_province("all")
+            self.city_dd.value = "all"
+            self.custom_city_host.visible = False
+            self.cities_field.value = "all"
+        else:
+            prov_key = CITY_TO_PROVINCE.get(slug)
+            if self.province_dd.value == "all":
+                self.city_dd.options = self._city_options_for_province("all")
+            elif prov_key:
+                self.province_dd.value = prov_key
+                self.city_dd.options = self._city_options_for_province(prov_key)
+
+            valid_keys = {opt.key for opt in self.city_dd.options}
+            if slug in valid_keys:
+                self.city_dd.value = slug
+                self.custom_city_host.visible = False
+            else:
+                self.city_dd.value = "custom"
+                self.custom_city_host.visible = True
+            self.cities_field.value = slug
+
+        self._rebuild_city_chips()
+        if self.page:
+            self.page.update()
+
+    def _on_province_change(self, _e: ft.ControlEvent) -> None:
+        self.select_province(self.province_dd.value or "all")
+
+    def _on_city_change(self, _e: ft.ControlEvent) -> None:
+        self.select_city(self.city_dd.value or "tehran")
+
     def _rebuild_city_chips(self) -> None:
         current_cities = {c.strip().lower() for c in (self.cities_field.value or "").split(",") if c.strip()}
         self.city_chips_wrap.controls = [
@@ -354,19 +506,15 @@ class CreateJobPage:
         ]
 
     def select_city_preset(self, slug: str) -> None:
-        if slug == "all":
-            self.cities_field.value = "all"
-        else:
-            current = [c.strip() for c in (self.cities_field.value or "").split(",") if c.strip() and c.strip().lower() != "all"]
-            lower_map = {c.lower(): c for c in current}
-            if slug in lower_map:
-                current = [c for c in current if c.lower() != slug]
-            else:
-                current.append(slug)
-            self.cities_field.value = ", ".join(current) if current else "tehran"
-        self._rebuild_city_chips()
-        if self.page:
-            self.page.update()
+        target = (slug or "").strip().lower() or "tehran"
+        if target == "all":
+            self.select_city("all")
+            return
+        prov_key = CITY_TO_PROVINCE.get(target)
+        if prov_key:
+            self.province_dd.value = prov_key
+            self.city_dd.options = self._city_options_for_province(prov_key)
+        self.select_city(target)
 
     def _rebuild_speed_chips(self) -> None:
         self.speed_chips_wrap.controls = [
@@ -470,6 +618,7 @@ class CreateJobPage:
 
     def validate_form(self) -> bool:
         self.keywords_field.error = None
+        self.cities_field.error = None
         self.max_pages_field.error = None
         self.limit_field.error = None
         self.delay_field.error = None
@@ -478,6 +627,10 @@ class CreateJobPage:
         inline_kws = self._parse_inline_keywords()
         if not inline_kws and not self.selected_keyword_ids:
             self.keywords_field.error = "Type at least one keyword or click a saved keyword chip."
+            ok = False
+
+        if self.city_dd.value == "custom" and not (self.cities_field.value or "").strip():
+            self.cities_field.error = "Enter at least one city slug or numeric ID."
             ok = False
 
         try:
